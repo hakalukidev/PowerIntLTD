@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { BellRing, Check, Edit, Eye, FileSignature, ImageDown, ImagePlus, Handshake, MapPin, Phone, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
@@ -201,6 +201,23 @@ function sortedCommitments(customer: CustomerRecord): CustomerCommitment[] {
   })
 }
 
+function latestDate(dates: string[]) {
+  return dates.reduce((latest, date) => (date > latest ? date : latest), '')
+}
+
+const plural = (count: number, word: string, words = `${word}s`) => `${count} ${count === 1 ? word : words}`
+
+/** A table cell's main figure with a short summary line and the date of the latest transaction under it. */
+function CellWithDetails({ value, details, last, align = 'left' }: { value: ReactNode; details: string; last: string; align?: 'left' | 'right' }) {
+  return (
+    <div className={align === 'right' ? 'text-right' : undefined}>
+      <div className="font-medium tabular-nums">{value}</div>
+      <p className="mt-0.5 whitespace-nowrap text-[11px] text-muted-foreground">{details}</p>
+      <p className="whitespace-nowrap text-[11px] text-muted-foreground">{last ? `Last ${formatDate(last)}` : 'No transaction yet'}</p>
+    </div>
+  )
+}
+
 function withFallbackOption(options: string[], current: string): string[] {
   return current && !options.includes(current) ? [current, ...options] : options
 }
@@ -269,6 +286,25 @@ export default function CustomersPage() {
 
   const creditEntries = useMemo(() => Object.values(data?.creditLedgerEntries ?? {}), [data?.creditLedgerEntries])
 
+  // Approved replacements per dealer: pieces given to them, and faulty pieces received back from them,
+  // with how many records and the latest one's date.
+  const replacementTotals = useMemo(() => {
+    type Tally = { pieces: number; records: number; last: string }
+    const add = (map: Map<string, Tally>, customerId: string, pieces: number, date: string) => {
+      const tally = map.get(customerId) ?? { pieces: 0, records: 0, last: '' }
+      map.set(customerId, { pieces: tally.pieces + pieces, records: tally.records + 1, last: date > tally.last ? date : tally.last })
+    }
+    const given = new Map<string, Tally>()
+    const received = new Map<string, Tally>()
+    toArray(data?.replacements).forEach((record) => {
+      if (record.status === 'approved') add(given, record.customerId, record.quantity ?? 1, record.createdAt)
+    })
+    toArray(data?.replacementReturns).forEach((record) => {
+      if (record.status === 'approved') add(received, record.customerId, record.quantity ?? 1, record.date || record.createdAt)
+    })
+    return { given, received }
+  }, [data?.replacements, data?.replacementReturns])
+
   const customerRows = useMemo(() => {
     return customers
       .map((customer) => {
@@ -279,9 +315,19 @@ export default function CustomersPage() {
         const lastOrder = [...customerOrders].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
         // Money the dealer has paid: payments on orders (a cancelled order's payment stays as an
         // advance) plus hand-written payment lines on their ledger.
+        const paymentEntries = (creditEntries ?? []).filter((entry) => entry.customerId === customer.id && !entry.kind && entry.debit > 0)
+        const paidOrders = allOrders.filter((order) => order.paid > 0)
         const paidTotal =
-          allOrders.reduce((sum, order) => sum + order.paid, 0) +
-          (creditEntries ?? []).reduce((sum, entry) => (entry.customerId === customer.id && !entry.kind ? sum + entry.debit : sum), 0)
+          paidOrders.reduce((sum, order) => sum + order.paid, 0) + paymentEntries.reduce((sum, entry) => sum + entry.debit, 0)
+        const paymentDates = [...paidOrders.map((order) => order.createdAt), ...paymentEntries.map((entry) => entry.date || entry.createdAt)]
+        const lastPaymentAt = latestDate(paymentDates)
+        // Anything that moved the dealer's balance: orders, payments and other ledger lines.
+        const lastTransactionAt = latestDate([
+          ...allOrders.map((order) => order.createdAt),
+          ...(creditEntries ?? []).filter((entry) => entry.customerId === customer.id).map((entry) => entry.date || entry.createdAt),
+        ])
+        const given = replacementTotals.given.get(customer.id)
+        const received = replacementTotals.received.get(customer.id)
 
         return {
           customer,
@@ -290,11 +336,22 @@ export default function CustomersPage() {
           paidTotal,
           dueTotal: customerOrders.reduce((sum, order) => sum + order.due, 0),
           lastPurchaseDate: lastOrder?.createdAt ?? customer.updatedAt,
+          lastOrderAt: lastOrder?.createdAt ?? '',
+          paymentCount: paymentDates.length,
+          lastPaymentAt,
+          unpaidBillCount: customerOrders.filter((order) => order.due > 0).length,
+          lastTransactionAt,
           hasOrders: allOrders.length > 0,
+          replacementGiven: given?.pieces ?? 0,
+          replacementGivenRecords: given?.records ?? 0,
+          replacementGivenAt: given?.last ?? '',
+          replacementReceived: received?.pieces ?? 0,
+          replacementReceivedRecords: received?.records ?? 0,
+          replacementReceivedAt: received?.last ?? '',
         }
       })
       .sort((left, right) => right.purchaseTotal - left.purchaseTotal)
-  }, [customers, orders, creditEntries, data?.settings])
+  }, [customers, orders, creditEntries, data?.settings, replacementTotals])
 
   const filteredRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -1454,11 +1511,15 @@ export default function CustomersPage() {
                     <TableHead>Purchase</TableHead>
                     <TableHead>Total Paid</TableHead>
                     <TableHead>Due</TableHead>
+                    <TableHead className="text-right">Replacement Given</TableHead>
+                    <TableHead className="text-right">Replacement Received</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRows.map(({ customer, purchaseTotal, paidTotal, hasOrders }) => (
+                  {filteredRows.map((row) => {
+                    const { customer, purchaseTotal, paidTotal, hasOrders, replacementGiven, replacementReceived } = row
+                    return (
                     <TableRow key={customer.id}>
                       <TableCell sticky className="md:min-w-56">
                         <div className="flex items-center gap-3">
@@ -1524,12 +1585,42 @@ export default function CustomersPage() {
                         </div>
                       </TableCell>
                       <TableCell className="md:min-w-44">
-                        <p className="font-medium">{formatTableAmount(purchaseTotal, currency)}</p>
+                        <CellWithDetails
+                          value={formatTableAmount(purchaseTotal, currency)}
+                          details={plural(row.orderCount, 'order')}
+                          last={row.lastOrderAt}
+                        />
                       </TableCell>
                       <TableCell className="md:min-w-36">
-                        <p className="font-medium">{formatTableAmount(paidTotal, currency)}</p>
+                        <CellWithDetails
+                          value={formatTableAmount(paidTotal, currency)}
+                          details={plural(row.paymentCount, 'payment')}
+                          last={row.lastPaymentAt}
+                        />
                       </TableCell>
-                      <TableCell>{formatDealerBalance(customer.due, currency, formatTableAmount)}</TableCell>
+                      <TableCell className="md:min-w-36">
+                        <CellWithDetails
+                          value={formatDealerBalance(customer.due, currency, formatTableAmount)}
+                          details={customer.due < 0 ? 'Paid in advance' : plural(row.unpaidBillCount, 'unpaid bill')}
+                          last={row.lastTransactionAt}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <CellWithDetails
+                          align="right"
+                          value={replacementGiven}
+                          details={plural(row.replacementGivenRecords, 'entry', 'entries')}
+                          last={row.replacementGivenAt}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <CellWithDetails
+                          align="right"
+                          value={replacementReceived}
+                          details={plural(row.replacementReceivedRecords, 'entry', 'entries')}
+                          last={row.replacementReceivedAt}
+                        />
+                      </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-2">
                           <Button
@@ -1571,10 +1662,11 @@ export default function CustomersPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    )
+                  })}
                   {filteredRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-28 text-center text-muted-foreground">
+                      <TableCell colSpan={9} className="h-28 text-center text-muted-foreground">
                         No dealers found.
                       </TableCell>
                     </TableRow>

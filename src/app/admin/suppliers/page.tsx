@@ -439,7 +439,7 @@ export default function SuppliersPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead>Supplier</TableHead>
+                    <TableHead sticky>Supplier</TableHead>
                     <TableHead>Contact</TableHead>
                     {SHOW_LC_STATUS_COLUMN ? <TableHead>LC status</TableHead> : null}
                     <TableHead>Purchase history</TableHead>
@@ -459,7 +459,7 @@ export default function SuppliersPage() {
                         if (event.key === 'Enter' && event.target === event.currentTarget) setViewingSupplierId(supplier.id)
                       }}
                     >
-                      <TableCell className="min-w-40">
+                      <TableCell sticky className="min-w-36 md:min-w-40">
                         <div>
                           <p className="font-semibold">{supplier.name}</p>
                           <p className="text-sm text-muted-foreground">{supplier.company}</p>

@@ -5,7 +5,10 @@ import { ZoomIn, ZoomOut } from "lucide-react"
 
 import { cn } from "@/lib/utils/index"
 
-const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5]
+const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]
+const ZOOM_MIN = ZOOM_STEPS[0]
+const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1]
+const clampZoom = (value: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 100) / 100
 const ZOOM_STORAGE_KEY = "table-zoom"
 const ZOOM_EVENT = "table-zoom-change"
 
@@ -17,7 +20,7 @@ function useTableZoom() {
     const read = () => {
       try {
         const saved = Number(window.localStorage.getItem(ZOOM_STORAGE_KEY))
-        setZoom(ZOOM_STEPS.includes(saved) ? saved : 1)
+        setZoom(saved > 0 ? clampZoom(saved) : 1)
       } catch {
         setZoom(1)
       }
@@ -27,7 +30,8 @@ function useTableZoom() {
     return () => window.removeEventListener(ZOOM_EVENT, read)
   }, [])
 
-  const change = React.useCallback((next: number) => {
+  const change = React.useCallback((value: number) => {
+    const next = clampZoom(value)
     setZoom(next)
     try {
       window.localStorage.setItem(ZOOM_STORAGE_KEY, String(next))
@@ -57,12 +61,14 @@ function phoneSizes(className: string | undefined, sizes: Array<[string, RegExp]
 /** Phones only: zoom buttons shared by every table. Also used by hand-built `<table>`s. */
 function TableZoomBar({ className }: { className?: string }) {
   const [zoom, setZoom] = useTableZoom()
-  const step = ZOOM_STEPS.indexOf(zoom)
+  // Pinching can leave the zoom between steps, so the buttons go to the nearest step past it.
+  const smaller = [...ZOOM_STEPS].reverse().find((value) => value < zoom - 0.001)
+  const bigger = ZOOM_STEPS.find((value) => value > zoom + 0.001)
   const zoomButton = "flex h-7 w-7 items-center justify-center rounded-md border border-border/70 bg-background text-foreground disabled:opacity-40"
 
   return (
     <div className={cn("flex items-center justify-end gap-1.5 border-b border-border/70 px-2 py-1 text-xs text-muted-foreground md:hidden print:hidden", className)}>
-      <button type="button" className={zoomButton} onClick={() => setZoom(ZOOM_STEPS[step - 1])} disabled={step <= 0} aria-label="Zoom out table">
+      <button type="button" className={zoomButton} onClick={() => smaller && setZoom(smaller)} disabled={!smaller} aria-label="Zoom out table">
         <ZoomOut className="h-4 w-4" />
       </button>
       <button type="button" className="min-w-10 text-center tabular-nums" onClick={() => setZoom(1)} aria-label="Reset table zoom">
@@ -71,8 +77,8 @@ function TableZoomBar({ className }: { className?: string }) {
       <button
         type="button"
         className={zoomButton}
-        onClick={() => setZoom(ZOOM_STEPS[step + 1])}
-        disabled={step >= ZOOM_STEPS.length - 1}
+        onClick={() => bigger && setZoom(bigger)}
+        disabled={!bigger}
         aria-label="Zoom in table"
       >
         <ZoomIn className="h-4 w-4" />
@@ -88,6 +94,68 @@ function useTableZoomStyle(style?: React.CSSProperties) {
   return { ...style, "--table-zoom": zoom } as React.CSSProperties
 }
 
+const touchDistance = (touches: TouchList) =>
+  Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+
+/**
+ * Phones only: two-finger pinch on the table area zooms the table. While pinching, only the
+ * CSS variable on the table changes (no re-render); the zoom is saved when the fingers lift.
+ */
+function usePinchZoom(
+  areaRef: React.RefObject<HTMLElement | null>,
+  tableRef: React.RefObject<HTMLElement | null>,
+  zoom: number,
+  setZoom: (next: number) => void
+) {
+  const zoomRef = React.useRef(zoom)
+  zoomRef.current = zoom
+  const setZoomRef = React.useRef(setZoom)
+  setZoomRef.current = setZoom
+
+  React.useEffect(() => {
+    const area = areaRef.current
+    if (!area) return
+    let startDistance = 0
+    let startZoom = 1
+    let live = 1
+
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 2 || !window.matchMedia("(max-width: 767px)").matches) return
+      startDistance = touchDistance(event.touches)
+      startZoom = zoomRef.current
+      live = startZoom
+    }
+    const onMove = (event: TouchEvent) => {
+      if (!startDistance || event.touches.length !== 2) return
+      event.preventDefault()
+      live = clampZoom(startZoom * (touchDistance(event.touches) / startDistance))
+      tableRef.current?.style.setProperty("--table-zoom", String(live))
+    }
+    const onEnd = (event: TouchEvent) => {
+      if (!startDistance || event.touches.length >= 2) return
+      startDistance = 0
+      setZoomRef.current(live)
+    }
+    // iOS Safari pinches the whole page through gesture events unless they are stopped here.
+    const onGesture = (event: Event) => {
+      if (window.matchMedia("(max-width: 767px)").matches) event.preventDefault()
+    }
+
+    area.addEventListener("touchstart", onStart, { passive: true })
+    area.addEventListener("touchmove", onMove, { passive: false })
+    area.addEventListener("touchend", onEnd)
+    area.addEventListener("touchcancel", onEnd)
+    area.addEventListener("gesturestart", onGesture)
+    return () => {
+      area.removeEventListener("touchstart", onStart)
+      area.removeEventListener("touchmove", onMove)
+      area.removeEventListener("touchend", onEnd)
+      area.removeEventListener("touchcancel", onEnd)
+      area.removeEventListener("gesturestart", onGesture)
+    }
+  }, [areaRef, tableRef])
+}
+
 /** A plain `<table>` (no styling, no zoom bar) that follows the shared phone zoom. */
 const ZoomTable = React.forwardRef<HTMLTableElement, React.TableHTMLAttributes<HTMLTableElement>>(
   ({ className, style, ...props }, ref) => (
@@ -100,15 +168,27 @@ const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
 >(({ className, style, ...props }, ref) => {
-  const zoomStyle = useTableZoomStyle(style)
+  const [zoom, setZoom] = useTableZoom()
+  const zoomStyle = { ...style, "--table-zoom": zoom } as React.CSSProperties
+  const areaRef = React.useRef<HTMLDivElement>(null)
+  const tableRef = React.useRef<HTMLTableElement | null>(null)
+  usePinchZoom(areaRef, tableRef, zoom, setZoom)
+  const setRefs = React.useCallback(
+    (node: HTMLTableElement | null) => {
+      tableRef.current = node
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref]
+  )
 
   return (
     <div className="relative w-full">
-      {/* Phones only: make the table smaller to fit more columns, or bigger to read it. */}
+      {/* Phones only: make the table smaller to fit more columns, or bigger to read it (buttons or pinch). */}
       <TableZoomBar />
-      <div className="w-full overflow-x-auto overscroll-x-contain">
+      <div ref={areaRef} className="w-full overflow-x-auto overscroll-x-contain">
         <table
-          ref={ref}
+          ref={setRefs}
           className={cn(
             "w-full caption-bottom text-sm",
             tableZoomClass,

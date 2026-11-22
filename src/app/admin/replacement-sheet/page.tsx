@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Printer } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { PreReplacementBadge, RefChip } from '@/components/admin/replacement/ComplaintReplacementDialog'
 import { brandedDocument, openPrintWindow } from '@/components/admin/credit-sheet/printSheet'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -54,7 +55,7 @@ export default function ReplacementSheetPage() {
       <table>
         <thead>
           <tr>
-            <th>Date</th><th>Courier</th><th>Product</th><th class="numeric">Qty</th><th>Problem</th><th>Customer</th>
+            <th>Date</th><th>Ref</th><th>Courier</th><th>Product</th><th class="numeric">Qty</th><th>Problem</th><th>Customer</th>
             <th class="numeric">Total returnable</th><th class="numeric">Return</th><th class="numeric">Now returnable</th>
           </tr>
         </thead>
@@ -64,8 +65,9 @@ export default function ReplacementSheetPage() {
               (row) => `
             <tr>
               <td>${escapeHtml(formatDate(row.date))}</td>
+              <td>${escapeHtml(row.ref)}${row.linkedRef ? `<br/><small>${row.type === 'return' ? 'for' : 'from'} ${escapeHtml(row.linkedRef)}</small>` : ''}</td>
               <td>${escapeHtml(row.courierName)}</td>
-              <td>${escapeHtml(row.productName)}</td>
+              <td>${escapeHtml(row.productName)}${row.serialNumber ? `<br/><small>SL ${escapeHtml(row.serialNumber)}</small>` : ''}${row.preReplacement ? ' <strong>(✓ Pre-Replacement)</strong>' : ''}</td>
               <td class="numeric">${row.type === 'replacement' ? row.qty : ''}</td>
               <td>${escapeHtml(row.type === 'return' ? `Returned${row.problem ? ` — ${row.problem}` : ''}` : row.problem)}</td>
               <td>${escapeHtml(row.customerName)}</td>
@@ -134,6 +136,7 @@ export default function ReplacementSheetPage() {
                 <TableHeader>
                   <TableRow className="bg-slate-800 hover:bg-slate-800 [&>th]:text-white">
                     <TableHead>Date</TableHead>
+                    <TableHead>Ref</TableHead>
                     <TableHead>Courier</TableHead>
                     <TableHead>Product</TableHead>
                     <TableHead className="text-right">Qty</TableHead>
@@ -148,8 +151,20 @@ export default function ReplacementSheetPage() {
                   {rows.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell className="whitespace-nowrap">{formatDate(row.date)}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <RefChip value={row.ref} />
+                        {row.linkedRef ? (
+                          <span className="block text-[11px] text-muted-foreground">
+                            {row.type === 'return' ? 'for' : 'from'} {row.linkedRef}
+                          </span>
+                        ) : null}
+                      </TableCell>
                       <TableCell>{row.courierName || '—'}</TableCell>
-                      <TableCell className="font-medium">{row.productName}</TableCell>
+                      <TableCell className="font-medium">
+                        {row.productName}
+                        {row.preReplacement ? <PreReplacementBadge className="ml-1.5" /> : null}
+                        {row.serialNumber ? <span className="block text-xs font-normal text-muted-foreground">SL {row.serialNumber}</span> : null}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">{row.type === 'replacement' ? row.qty : ''}</TableCell>
                       <TableCell className="max-w-60 truncate" title={row.problem}>
                         {row.type === 'return' ? <span className="text-emerald-700 dark:text-emerald-300">Returned{row.problem ? ` — ${row.problem}` : ''}</span> : row.problem}
@@ -162,7 +177,7 @@ export default function ReplacementSheetPage() {
                   ))}
                   {rows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="h-20 text-center text-muted-foreground">
+                      <TableCell colSpan={10} className="h-20 text-center text-muted-foreground">
                         No approved replacements yet.
                       </TableCell>
                     </TableRow>
@@ -171,7 +186,7 @@ export default function ReplacementSheetPage() {
                 {rows.length > 0 ? (
                   <TableFooter>
                     <TableRow className="font-semibold">
-                      <TableCell colSpan={3}>Total</TableCell>
+                      <TableCell colSpan={4}>Total</TableCell>
                       <TableCell className="text-right tabular-nums">{totals.replaced}</TableCell>
                       <TableCell colSpan={3} />
                       <TableCell className="text-right tabular-nums">{totals.returned}</TableCell>

@@ -1102,9 +1102,40 @@ export type DepositInput = {
   note?: string
 }
 
+/** What a complaint is about. Only `replacement` complaints can be linked to a Replacement Form. */
+export type ComplaintType = 'replacement' | 'service' | 'other'
+
+/**
+ * One product on a complaint, replacement or replacement return. A form can carry several.
+ * The record's top-level product fields summarise these lines for older screens.
+ */
+export type ProductLine = {
+  productId: string
+  productName: string
+  quantity: number
+  serialNumber?: string
+  guaranteeDate?: string
+  /** On a return line: the replacement this piece comes back against (falls back to the return's own `replacementId`). */
+  replacementId?: string
+  /** A note about this one product. */
+  comment?: string
+}
+
+/** A note kept on a product still due back from a replacement, e.g. "dealer will send next week". */
+export type ReturnComment = {
+  text: string
+  byId: string
+  byName: string
+  at: string
+}
+
 /** A product complaint raised by an SR or customer; an admin approves it before service work starts. */
 export type ComplaintRecord = {
   id: string
+  /** Older complaints have no type; they are treated as product return / replacement. */
+  complaintType?: ComplaintType
+  /** Every product on the complaint. Older complaints have only the top-level product. */
+  items?: ProductLine[]
   customerId: string
   customerName: string
   productId: string
@@ -1120,6 +1151,11 @@ export type ComplaintRecord = {
   submittedByName: string
   /** `portal` when the dealer filed it themselves from the dealer portal. */
   source?: 'portal'
+  /** The replacement given against this complaint, kept in step by the Replacement Form. */
+  replacementId?: string
+  replacementStatus?: DepositStatus
+  /** True when that replacement was a pre-replacement (given before the faulty product came back). */
+  preReplacement?: boolean
   reviewedById?: string
   reviewedByName?: string
   reviewedAt?: string
@@ -1129,9 +1165,8 @@ export type ComplaintRecord = {
 
 export type ComplaintInput = {
   customerId: string
-  productId: string
-  guaranteeDate: string
-  serialNumber: string
+  complaintType: ComplaintType
+  items: ProductLine[]
   problem: string
   endCustomerName: string
   endCustomerPhone: string
@@ -1167,6 +1202,8 @@ export type CommentInput = {
 /** A replacement request raised by an SR for a dealer's faulty product; an admin approves it before the swap. */
 export type ReplacementRecord = {
   id: string
+  /** Every product replaced. Older replacements have only the top-level product. */
+  items?: ProductLine[]
   customerId: string
   customerName: string
   productId: string
@@ -1179,6 +1216,12 @@ export type ReplacementRecord = {
   quantity?: number
   /** Courier the replacement went out with. */
   courierName?: string
+  /** The complaint this replacement was given against, if any. */
+  complaintId?: string
+  /** True when the dealer got the replacement before sending the faulty product back. */
+  preReplacement?: boolean
+  /** Per product id: a note about the faulty pieces still to come back. */
+  returnComments?: Record<string, ReturnComment>
   status: DepositStatus
   submittedById: string
   submittedByName: string
@@ -1191,18 +1234,21 @@ export type ReplacementRecord = {
 
 export type ReplacementInput = {
   customerId: string
-  productId: string
-  guaranteeDate: string
-  serialNumber?: string
+  items: ProductLine[]
   problem: string
   note?: string
-  quantity?: number
   courierName?: string
+  complaintId?: string
+  preReplacement?: boolean
 }
 
 /** A replaced product the dealer sends back; an admin approves the return. */
 export type ReplacementReturnRecord = {
   id: string
+  /** The approved replacement these faulty products are coming back against. */
+  replacementId?: string
+  /** Every product returned. Older returns have only the top-level product. */
+  items?: ProductLine[]
   customerId: string
   customerName: string
   productId: string
@@ -1225,10 +1271,10 @@ export type ReplacementReturnRecord = {
 
 export type ReplacementReturnInput = {
   customerId: string
-  productId: string
+  replacementId?: string
+  items: ProductLine[]
   date: string
   note?: string
-  quantity?: number
   courierName?: string
 }
 

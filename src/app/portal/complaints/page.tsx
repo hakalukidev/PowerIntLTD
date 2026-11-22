@@ -3,16 +3,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { MessageSquareWarning } from 'lucide-react'
 
+import { PreReplacementBadge } from '@/components/admin/replacement/ComplaintReplacementDialog'
+import { emptyDraftLine, linesFromDrafts, ProductLinesEditor, type DraftLine } from '@/components/admin/replacement/ProductLinesEditor'
 import { usePortal } from '@/components/portal/PortalShell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
-import { DateInput } from '@/components/ui/date-input'
+import { type ComboboxOption } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { PortalComplaint, PortalProduct } from '@/lib/erp/portal'
 import { useERP } from '@/lib/erp/provider'
-import type { DepositStatus } from '@/lib/erp/types'
+import { COMPLAINT_TYPE_LABELS, complaintRef } from '@/lib/erp/replacementLinks'
+import type { ComplaintType, DepositStatus } from '@/lib/erp/types'
 import { formatDate } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 
@@ -23,9 +26,7 @@ const STATUS: Record<DepositStatus, { label: string; style: string }> = {
 }
 
 const emptyForm = {
-  productId: '',
-  guaranteeDate: '',
-  serialNumber: '',
+  complaintType: '' as ComplaintType | '',
   problem: '',
   endCustomerName: '',
   endCustomerPhone: '',
@@ -50,6 +51,7 @@ export default function PortalComplaintsPage() {
   const [products, setProducts] = useState<PortalProduct[]>([])
   const [complaints, setComplaints] = useState<PortalComplaint[] | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [lines, setLines] = useState<DraftLine[]>(() => [emptyDraftLine()])
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
@@ -85,7 +87,11 @@ export default function PortalComplaintsPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFeedback(null)
-    if (!form.productId) return setFeedback({ tone: 'error', text: 'Select a product.' })
+    const productsById = Object.fromEntries(products.map((product) => [product.id, product]))
+    const items = linesFromDrafts(lines, productsById)
+    if (!form.complaintType) return setFeedback({ tone: 'error', text: 'Select the complaint type.' })
+    if (items.length === 0) return setFeedback({ tone: 'error', text: 'Select at least one product.' })
+    if (items.length < lines.length) return setFeedback({ tone: 'error', text: 'Select a product on every line, or remove the empty line.' })
     if (!form.problem.trim()) return setFeedback({ tone: 'error', text: 'Describe the problem.' })
     if (!form.endCustomerName.trim() || !form.endCustomerPhone.trim()) {
       return setFeedback({ tone: 'error', text: 'Enter the customer name and phone number.' })
@@ -93,9 +99,10 @@ export default function PortalComplaintsPage() {
 
     setSaving(true)
     try {
-      const { complaint } = await authorizedFetch<{ complaint: PortalComplaint }>('/api/portal/complaints', { method: 'POST', body: form })
+      const { complaint } = await authorizedFetch<{ complaint: PortalComplaint }>('/api/portal/complaints', { method: 'POST', body: { ...form, items } })
       setComplaints((current) => [complaint, ...(current ?? [])])
       setForm(emptyForm)
+      setLines([emptyDraftLine()])
       setFeedback({ tone: 'success', text: 'Your complaint was sent to the office. You can follow its status below.' })
     } catch (reason) {
       setFeedback({ tone: 'error', text: reason instanceof Error ? reason.message : 'Could not submit the complaint.' })
@@ -126,22 +133,23 @@ export default function PortalComplaintsPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label text="Product name" />
-              <Combobox
-                options={productOptions}
-                value={form.productId}
-                onChange={(value) => set('productId', value)}
-                placeholder="Select product"
-                searchPlaceholder="Search product..."
-              />
+              <Label text="Complaint type" />
+              <Select value={form.complaintType} onValueChange={(value) => set('complaintType', value as ComplaintType)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select complaint type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(COMPLAINT_TYPE_LABELS) as ComplaintType[]).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {COMPLAINT_TYPE_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="space-y-2">
-              <Label text="Guarantee date" optional />
-              <DateInput value={form.guaranteeDate} onChange={(value) => set('guaranteeDate', value)} />
-            </div>
-            <div className="space-y-2">
-              <Label text="Product SL No." optional />
-              <Input value={form.serialNumber} onChange={(event) => set('serialNumber', event.target.value)} placeholder="e.g. SN-123456" />
+            <div className="space-y-2 sm:col-span-2">
+              <Label text="Products" />
+              <ProductLinesEditor lines={lines} onChange={setLines} productOptions={productOptions} guarantee="optional" />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label text="Problem" />
@@ -192,13 +200,25 @@ export default function PortalComplaintsPage() {
             {complaints?.map((complaint) => (
               <li key={complaint.id} className="rounded-xl border border-border/70 p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{complaint.productName}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{complaint.productName}</span>
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{complaintRef(complaint.id)}</span>
+                  </span>
                   <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', STATUS[complaint.status].style)}>{STATUS[complaint.status].label}</span>
                 </div>
                 <p className="mt-1 whitespace-pre-line">{complaint.problem}</p>
+                {complaint.replacementStatus && complaint.replacementStatus !== 'rejected' ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className={cn('rounded-full px-2 py-0.5 font-medium', STATUS[complaint.replacementStatus].style)}>
+                      Replacement {STATUS[complaint.replacementStatus].label.toLowerCase()}
+                    </span>
+                    {complaint.preReplacement ? <PreReplacementBadge /> : null}
+                  </p>
+                ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">
                   {[
                     formatDate(complaint.createdAt),
+                    complaint.complaintType && COMPLAINT_TYPE_LABELS[complaint.complaintType],
                     `${complaint.endCustomerName} · ${complaint.endCustomerPhone}`,
                     complaint.serialNumber && `SL ${complaint.serialNumber}`,
                     complaint.guaranteeDate && `Guarantee ${formatDate(complaint.guaranteeDate)}`,

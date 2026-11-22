@@ -53,5 +53,19 @@ export function isPlaceholderEmail(email: string) {
 /** What a dealer sees of their own complaints: no internal ids of who reviewed them. */
 export type PortalComplaint = Pick<
   ComplaintRecord,
-  'id' | 'productName' | 'guaranteeDate' | 'serialNumber' | 'problem' | 'endCustomerName' | 'endCustomerPhone' | 'endCustomerAddress' | 'status' | 'createdAt' | 'reviewedAt'
+  | 'id'
+  | 'complaintType'
+  | 'items'
+  | 'productName'
+  | 'guaranteeDate'
+  | 'serialNumber'
+  | 'problem'
+  | 'endCustomerName'
+  | 'endCustomerPhone'
+  | 'endCustomerAddress'
+  | 'status'
+  | 'createdAt'
+  | 'reviewedAt'
+  | 'replacementStatus'
+  | 'preReplacement'
 >

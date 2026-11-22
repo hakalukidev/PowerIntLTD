@@ -1,3 +1,4 @@
+import { complaintRef, lineItems, lineReplacementId, replacementRef, returnRef } from './replacementLinks'
 import { computeMonthlyPay, currentMonthKey, formatMonthLabel, payrollSchedule, supplierPaymentMethodLabel } from './utils'
 import type {
   CreditLedgerEntryRecord,
@@ -255,26 +256,36 @@ export function buildReplacementHistory(
     party.kind === 'customer' ? record.customerId === party.id : products[record.productId]?.supplierId === party.id
 
   const rows: ReplacementHistoryRow[] = [
-    ...replacements.filter(belongs).map((record) => ({
-      id: record.id,
-      type: 'replacement' as const,
-      date: record.createdAt,
-      customerName: record.customerName,
-      productName: record.productName,
-      serialNumber: record.serialNumber,
-      details: [record.problem, record.note].filter(Boolean).join(' — '),
-      status: record.status,
-    })),
-    ...returns.filter(belongs).map((record) => ({
-      id: record.id,
-      type: 'return' as const,
-      date: record.date || record.createdAt,
-      customerName: record.customerName,
-      productName: record.productName,
-      serialNumber: '',
-      details: record.note,
-      status: record.status,
-    })),
+    ...replacements.flatMap((record) =>
+      lineItems(record)
+        .filter((line) => belongs({ customerId: record.customerId, productId: line.productId }))
+        .map((line, index) => ({
+          id: `${record.id}#${index}`,
+          type: 'replacement' as const,
+          date: record.createdAt,
+          customerName: record.customerName,
+          productName: line.quantity > 1 ? `${line.productName} ×${line.quantity}` : line.productName,
+          serialNumber: line.serialNumber ?? '',
+          details: [record.preReplacement && 'Pre-Replacement', record.problem, record.note].filter(Boolean).join(' — '),
+          status: record.status,
+        }))
+    ),
+    ...returns.flatMap((record) =>
+      lineItems(record)
+        .filter((line) => belongs({ customerId: record.customerId, productId: line.productId }))
+        .map((line, index) => ({
+          id: `${record.id}#${index}`,
+          type: 'return' as const,
+          date: record.date || record.createdAt,
+          customerName: record.customerName,
+          productName: line.quantity > 1 ? `${line.productName} ×${line.quantity}` : line.productName,
+          serialNumber: line.serialNumber ?? '',
+          details: [lineReplacementId(line, record) && `Against ${replacementRef(lineReplacementId(line, record))}`, line.comment, record.note]
+            .filter(Boolean)
+            .join(' — '),
+          status: record.status,
+        }))
+    ),
   ]
 
   return rows.sort((left, right) => right.date.localeCompare(left.date))
@@ -360,6 +371,13 @@ export type ReplacementSheetRow = {
   productName: string
   qty: number
   problem: string
+  serialNumber: string
+  /** This line's own reference (RP-… or RR-…). */
+  ref: string
+  /** The step before it: the complaint a replacement was given for, or the replacement a return came back against. */
+  linkedRef: string
+  /** Replacement given before the faulty product came back. */
+  preReplacement?: boolean
   /** Pieces the dealer had to return, counting this replacement. */
   totalReturnable: number
   /** Pieces returned on this line. */
@@ -373,33 +391,46 @@ export type ReplacementSheetRow = {
  * dealer's running count of faulty pieces they still have to send back.
  */
 export function buildReplacementSheet(replacements: ReplacementRecord[], returns: ReplacementReturnRecord[]): ReplacementSheetRow[] {
+  const preReplaced = new Set(replacements.filter((record) => record.preReplacement).map((record) => record.id))
   const lines = [
     ...replacements
       .filter((record) => record.status === 'approved')
-      .map((record) => ({
-        id: record.id,
-        type: 'replacement' as const,
-        date: record.reviewedAt || record.createdAt,
-        courierName: record.courierName ?? '',
-        customerId: record.customerId,
-        customerName: record.customerName,
-        productName: record.productName,
-        qty: record.quantity ?? 1,
-        problem: record.problem,
-      })),
+      .flatMap((record) =>
+        lineItems(record).map((line, index) => ({
+          id: `${record.id}#${index}`,
+          type: 'replacement' as const,
+          date: record.reviewedAt || record.createdAt,
+          courierName: record.courierName ?? '',
+          customerId: record.customerId,
+          customerName: record.customerName,
+          productName: line.productName,
+          qty: line.quantity,
+          problem: record.problem,
+          serialNumber: line.serialNumber ?? '',
+          ref: replacementRef(record.id),
+          linkedRef: record.complaintId ? complaintRef(record.complaintId) : '',
+          preReplacement: Boolean(record.preReplacement),
+        }))
+      ),
     ...returns
       .filter((record) => record.status === 'approved')
-      .map((record) => ({
-        id: record.id,
-        type: 'return' as const,
-        date: record.date || record.createdAt,
-        courierName: record.courierName ?? '',
-        customerId: record.customerId,
-        customerName: record.customerName,
-        productName: record.productName,
-        qty: record.quantity ?? 1,
-        problem: record.note,
-      })),
+      .flatMap((record) =>
+        lineItems(record).map((line, index) => ({
+          id: `${record.id}#${index}`,
+          type: 'return' as const,
+          date: record.date || record.createdAt,
+          courierName: record.courierName ?? '',
+          customerId: record.customerId,
+          customerName: record.customerName,
+          productName: line.productName,
+          qty: line.quantity,
+          problem: [line.comment, record.note].filter(Boolean).join(' — '),
+          serialNumber: line.serialNumber ?? '',
+          ref: returnRef(record.id),
+          linkedRef: lineReplacementId(line, record) ? replacementRef(lineReplacementId(line, record)) : '',
+          preReplacement: preReplaced.has(lineReplacementId(line, record)),
+        }))
+      ),
   ].sort((left, right) => left.date.localeCompare(right.date))
 
   const outstanding = new Map<string, number>()

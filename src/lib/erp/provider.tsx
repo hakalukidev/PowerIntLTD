@@ -164,6 +164,19 @@ import { computeCustomerBalance, customerBalanceBefore, openingDueEntryId, rever
 import { BUSINESS_ENTRY_LABELS } from './business'
 import { planStockMoves, resolveWarehouseLines, STOCK_ADJUSTMENT_REASONS, stockInWarehouse, stockMove, warehouseStock, withStockHistory, type StockMove } from './stock'
 import { resolveRoles } from './roles'
+import {
+  cleanLines,
+  complaintRef,
+  COMPLAINT_TYPE_LABELS,
+  findAlreadyReplaced,
+  isReplacementComplaint,
+  lineItems,
+  replacementForComplaint,
+  replacementRef,
+  returnProgress,
+  returnRef,
+  summarizeLines,
+} from './replacementLinks'
 import { accessScopeFor, customerInScope, customerZoneId, resolveCustomerZone, scopeDataToUserZones, subZoneKey } from './zones'
 
 const DEFAULT_ERP_DATA = createDefaultERPData()
@@ -299,6 +312,7 @@ type ERPContextValue = {
   reviewReplacement: (replacementId: string, decision: 'approve' | 'reject') => Promise<void>
   submitReplacementReturn: (input: ReplacementReturnInput) => Promise<void>
   reviewReplacementReturn: (returnId: string, decision: 'approve' | 'reject') => Promise<void>
+  saveReturnComment: (replacementId: string, productId: string, text: string) => Promise<void>
   submitExpense: (input: ExpenseInput) => Promise<void>
   reviewExpense: (expenseId: string, decision: 'approve' | 'reject') => Promise<void>
   saveSupplierReturn: (input: SupplierReturnInput) => Promise<void>
@@ -4095,30 +4109,37 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     if (!customer) {
       throw new Error('Dealer not found.')
     }
-    const product = data.products[input.productId]
-    if (!product) {
-      throw new Error('Product not found.')
+    if (!COMPLAINT_TYPE_LABELS[input.complaintType]) {
+      throw new Error('Select the complaint type.')
     }
+    const items = cleanLines(input.items, data.products)
     if (!input.problem.trim()) {
       throw new Error('Describe the problem.')
     }
     if (!input.endCustomerName.trim() || !input.endCustomerPhone.trim()) {
       throw new Error('Enter the customer name and phone number.')
     }
+    const alreadyReplaced = findAlreadyReplaced(items, toArray(data.replacements))
+    if (alreadyReplaced) {
+      throw new Error(alreadyReplaced.message)
+    }
 
     const db = getDatabaseOrThrow()
     const complaintId = createId('complaint')
     const now = new Date().toISOString()
+    const summary = summarizeLines(items)
 
     await update(ref(db, 'erp/complaints'), {
       [complaintId]: {
         id: complaintId,
+        complaintType: input.complaintType,
+        items,
         customerId: customer.id,
         customerName: customer.name,
-        productId: product.id,
-        productName: product.name,
-        guaranteeDate: input.guaranteeDate.trim(),
-        serialNumber: input.serialNumber.trim(),
+        productId: summary.productId,
+        productName: summary.productName,
+        guaranteeDate: summary.guaranteeDate,
+        serialNumber: summary.serialNumber,
         problem: input.problem.trim(),
         endCustomerName: input.endCustomerName.trim(),
         endCustomerPhone: input.endCustomerPhone.trim(),
@@ -4131,10 +4152,10 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       },
     })
 
-    await writeActivity('complaint_submitted', 'support', `Submitted a complaint for ${product.name} (${customer.name}).`)
+    await writeActivity('complaint_submitted', 'support', `Submitted complaint ${complaintRef(complaintId)} for ${summary.productName} (${customer.name}).`)
     await writeNotification(
       'Complaint awaiting approval',
-      `${currentUser.name} submitted a complaint for ${product.name} from ${customer.name}.`,
+      `${currentUser.name} submitted complaint ${complaintRef(complaintId)} for ${summary.productName} from ${customer.name}.`,
       'info',
       ['admin']
     )
@@ -4264,38 +4285,70 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     if (!customer) {
       throw new Error('Dealer not found.')
     }
-    const product = data.products[input.productId]
-    if (!product) {
-      throw new Error('Product not found.')
-    }
-    if (!input.guaranteeDate) {
-      throw new Error('Enter the guarantee date.')
-    }
+    const items = cleanLines(input.items, data.products, { requireGuarantee: true })
     if (!input.problem.trim()) {
       throw new Error('Describe the problem.')
     }
-    const quantity = Math.floor(Number(input.quantity ?? 1))
-    if (!(quantity >= 1)) {
-      throw new Error('Quantity must be at least 1.')
+    const preReplacement = Boolean(input.preReplacement)
+    const missingSerial = items.find((line) => !line.serialNumber)
+    if (preReplacement && missingSerial) {
+      throw new Error(`Enter the SL No. of ${missingSerial.productName} for a pre-replacement, so the unit can be identified later.`)
+    }
+    const existingReplacements = toArray(data.replacements)
+    const complaintId = input.complaintId?.trim() ?? ''
+    if (complaintId) {
+      const complaint = data.complaints[complaintId]
+      if (!complaint) {
+        throw new Error('Linked complaint not found.')
+      }
+      if (complaint.customerId !== customer.id) {
+        throw new Error('The linked complaint belongs to a different dealer.')
+      }
+      if (!isReplacementComplaint(complaint)) {
+        throw new Error('Only a Product Return / Replacement complaint can be linked to a replacement.')
+      }
+      if (complaint.status === 'rejected') {
+        throw new Error('The linked complaint was rejected.')
+      }
+      if (replacementForComplaint(complaintId, existingReplacements)) {
+        throw new Error('A replacement has already been given against this complaint.')
+      }
+    }
+    const alreadyReplaced = findAlreadyReplaced(items, existingReplacements)
+    if (alreadyReplaced) {
+      throw new Error(alreadyReplaced.message)
     }
 
     const db = getDatabaseOrThrow()
     const replacementId = createId('replacement')
     const now = new Date().toISOString()
+    const summary = summarizeLines(items)
 
-    await update(ref(db, 'erp/replacements'), {
-      [replacementId]: {
+    await update(ref(db, 'erp'), {
+      // The complaint keeps its own copy of the link so its record shows the replacement.
+      ...(complaintId
+        ? {
+            [`complaints/${complaintId}/replacementId`]: replacementId,
+            [`complaints/${complaintId}/replacementStatus`]: 'pending',
+            [`complaints/${complaintId}/preReplacement`]: preReplacement,
+            [`complaints/${complaintId}/updatedAt`]: now,
+          }
+        : {}),
+      [`replacements/${replacementId}`]: {
         id: replacementId,
+        items,
         customerId: customer.id,
         customerName: customer.name,
-        productId: product.id,
-        productName: product.name,
-        guaranteeDate: input.guaranteeDate,
-        serialNumber: input.serialNumber?.trim() ?? '',
+        productId: summary.productId,
+        productName: summary.productName,
+        guaranteeDate: summary.guaranteeDate,
+        serialNumber: summary.serialNumber,
         problem: input.problem.trim(),
         note: input.note?.trim() ?? '',
-        quantity,
+        quantity: summary.quantity,
         courierName: input.courierName?.trim() ?? '',
+        ...(complaintId ? { complaintId } : {}),
+        ...(preReplacement ? { preReplacement: true } : {}),
         status: 'pending',
         submittedById: currentUser.id,
         submittedByName: currentUser.name,
@@ -4304,10 +4357,12 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       },
     })
 
-    await writeActivity('replacement_submitted', 'support', `Submitted a replacement request for ${product.name} (${customer.name}).`)
+    const kind = preReplacement ? 'pre-replacement' : 'replacement'
+    const refs = [replacementRef(replacementId), complaintId && `for complaint ${complaintRef(complaintId)}`].filter(Boolean).join(' ')
+    await writeActivity('replacement_submitted', 'support', `Submitted ${kind} ${refs}: ${summary.productName} (${customer.name}).`)
     await writeNotification(
-      'Replacement awaiting approval',
-      `${currentUser.name} submitted a replacement request for ${product.name} from ${customer.name}.`,
+      preReplacement ? 'Pre-replacement awaiting approval' : 'Replacement awaiting approval',
+      `${currentUser.name} submitted ${kind} ${refs}: ${summary.productName} from ${customer.name}.`,
       'info',
       ['admin']
     )
@@ -4331,17 +4386,22 @@ export function ERPProvider({ children }: { children: ReactNode }) {
 
     const db = getDatabaseOrThrow()
     const now = new Date().toISOString()
-    await update(ref(db, `erp/replacements/${replacementId}`), {
-      status: decision === 'approve' ? 'approved' : 'rejected',
-      reviewedById: currentUser.id,
-      reviewedByName: currentUser.name,
-      reviewedAt: now,
-      updatedAt: now,
+    const status = decision === 'approve' ? 'approved' : 'rejected'
+    const linkedComplaint = replacement.complaintId ? data.complaints[replacement.complaintId] : null
+    await update(ref(db, 'erp'), {
+      [`replacements/${replacementId}/status`]: status,
+      [`replacements/${replacementId}/reviewedById`]: currentUser.id,
+      [`replacements/${replacementId}/reviewedByName`]: currentUser.name,
+      [`replacements/${replacementId}/reviewedAt`]: now,
+      [`replacements/${replacementId}/updatedAt`]: now,
+      ...(linkedComplaint && linkedComplaint.replacementId === replacementId
+        ? { [`complaints/${linkedComplaint.id}/replacementStatus`]: status, [`complaints/${linkedComplaint.id}/updatedAt`]: now }
+        : {}),
     })
     await writeActivity(
       decision === 'approve' ? 'replacement_approved' : 'replacement_rejected',
       'support',
-      `${decision === 'approve' ? 'Approved' : 'Rejected'} the replacement for ${replacement.productName} (${replacement.customerName}).`
+      `${decision === 'approve' ? 'Approved' : 'Rejected'} replacement ${replacementRef(replacement.id)} for ${replacement.productName} (${replacement.customerName}).${decision === 'approve' ? ' It now waits in Replacement Return for the faulty products.' : ''}`
     )
   }
 
@@ -4354,32 +4414,65 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     if (!customer) {
       throw new Error('Dealer not found.')
     }
-    const product = data.products[input.productId]
-    if (!product) {
-      throw new Error('Product not found.')
-    }
+    const items = cleanLines(input.items, data.products)
     if (!input.date) {
       throw new Error('Enter the return date.')
     }
-    const quantity = Math.floor(Number(input.quantity ?? 1))
-    if (!(quantity >= 1)) {
-      throw new Error('Quantity must be at least 1.')
+
+    // Each line may come back against its own replacement (lines without one use the form's link).
+    const formReplacementId = input.replacementId?.trim() ?? ''
+    const asked = new Map<string, Map<string, number>>()
+    for (const line of items) {
+      const lineReplacement = line.replacementId || formReplacementId
+      if (!lineReplacement) continue
+      const perProduct = asked.get(lineReplacement) ?? new Map<string, number>()
+      perProduct.set(line.productId, (perProduct.get(line.productId) ?? 0) + line.quantity)
+      asked.set(lineReplacement, perProduct)
     }
+    for (const [linkedId, perProduct] of asked) {
+      const replacement = data.replacements[linkedId]
+      if (!replacement) {
+        throw new Error('Linked replacement not found.')
+      }
+      if (replacement.customerId !== customer.id) {
+        throw new Error(`Replacement ${replacementRef(linkedId)} belongs to a different dealer.`)
+      }
+      if (replacement.status !== 'approved') {
+        throw new Error(`Faulty products can only be returned against an approved replacement (${replacementRef(linkedId)} is ${replacement.status}).`)
+      }
+      // Never take back more pieces of a product than the replacement still owes.
+      const progress = returnProgress(replacement, toArray(data.replacementReturns))
+      for (const [productId, quantity] of perProduct) {
+        const owed = progress.lines.find((line) => line.productId === productId)
+        const productName = data.products[productId]?.name ?? 'This product'
+        if (!owed) {
+          throw new Error(`${productName} is not on replacement ${replacementRef(linkedId)}.`)
+        }
+        if (quantity > owed.outstanding) {
+          throw new Error(`${productName}: only ${owed.outstanding} piece(s) are still due back on ${replacementRef(linkedId)}.`)
+        }
+      }
+    }
+    const linkedIds = Array.from(asked.keys())
+    const replacementId = linkedIds.length === 1 ? linkedIds[0] : ''
 
     const db = getDatabaseOrThrow()
     const returnId = createId('replacement_return')
     const now = new Date().toISOString()
+    const summary = summarizeLines(items)
 
     await update(ref(db, 'erp/replacementReturns'), {
       [returnId]: {
         id: returnId,
+        ...(replacementId ? { replacementId } : {}),
+        items,
         customerId: customer.id,
         customerName: customer.name,
-        productId: product.id,
-        productName: product.name,
+        productId: summary.productId,
+        productName: summary.productName,
         date: input.date,
         note: input.note?.trim() ?? '',
-        quantity,
+        quantity: summary.quantity,
         courierName: input.courierName?.trim() ?? '',
         status: 'pending',
         submittedById: currentUser.id,
@@ -4389,10 +4482,11 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       },
     })
 
-    await writeActivity('replacement_return_submitted', 'support', `Submitted a replacement return for ${product.name} (${customer.name}).`)
+    const refs = [returnRef(returnId), linkedIds.length > 0 && `against ${linkedIds.map(replacementRef).join(', ')}`].filter(Boolean).join(' ')
+    await writeActivity('replacement_return_submitted', 'support', `Submitted replacement return ${refs}: ${summary.productName} (${customer.name}).`)
     await writeNotification(
       'Replacement return awaiting approval',
-      `${currentUser.name} submitted a replacement return for ${product.name} from ${customer.name}.`,
+      `${currentUser.name} submitted replacement return ${refs}: ${summary.productName} from ${customer.name}.`,
       'info',
       ['admin']
     )
@@ -4426,8 +4520,28 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     await writeActivity(
       decision === 'approve' ? 'replacement_return_approved' : 'replacement_return_rejected',
       'support',
-      `${decision === 'approve' ? 'Approved' : 'Rejected'} the replacement return for ${item.productName} (${item.customerName}).`
+      `${decision === 'approve' ? 'Approved' : 'Rejected'} replacement return ${returnRef(item.id)}${item.replacementId ? ` (against ${replacementRef(item.replacementId)})` : ''} for ${item.productName} (${item.customerName}).${decision === 'approve' ? ' Added to the replacement sheet.' : ''}`
     )
+  }
+
+  /** Keeps (or clears) a note on a product still due back from an approved replacement. */
+  async function saveReturnComment(replacementId: string, productId: string, text: string) {
+    if (!data || !currentUser) {
+      return
+    }
+    const replacement = data.replacements[replacementId]
+    if (!replacement) {
+      throw new Error('Replacement not found.')
+    }
+    if (!lineItems(replacement).some((line) => line.productId === productId)) {
+      throw new Error('That product is not on this replacement.')
+    }
+    const trimmed = text.trim().slice(0, 500)
+    const now = new Date().toISOString()
+    await update(ref(getDatabaseOrThrow(), `erp/replacements/${replacementId}`), {
+      [`returnComments/${productId}`]: trimmed ? { text: trimmed, byId: currentUser.id, byName: currentUser.name, at: now } : null,
+      updatedAt: now,
+    })
   }
 
   /** Adds a line to a supplier's product return sheet: products sent back, or replacements received. */
@@ -7067,6 +7181,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       reviewReplacement: viewOnlyForZone(reviewReplacement),
       submitReplacementReturn: viewOnlyForZone(submitReplacementReturn),
       reviewReplacementReturn: viewOnlyForZone(reviewReplacementReturn),
+      saveReturnComment: viewOnlyForZone(saveReturnComment),
       submitExpense,
       reviewExpense,
       saveSupplierReturn,

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 
 import type { PortalComplaint } from '@/lib/erp/portal'
-import type { ComplaintRecord, CustomerRecord, ProductRecord } from '@/lib/erp/types'
+import { cleanLines, COMPLAINT_TYPE_LABELS, complaintRef, findAlreadyReplaced, lineItems, summarizeLines } from '@/lib/erp/replacementLinks'
+import type { ComplaintRecord, ComplaintType, CustomerRecord, ProductLine, ProductRecord, ReplacementRecord } from '@/lib/erp/types'
 import { createId } from '@/lib/erp/utils'
 import { loadParty, requirePortalAccount } from '@/lib/firebase/portal'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
@@ -41,6 +42,8 @@ async function requireDealer(request: Request) {
 function toPortal(complaint: ComplaintRecord): PortalComplaint {
   return {
     id: complaint.id,
+    complaintType: complaint.complaintType ?? 'replacement',
+    items: lineItems(complaint),
     productName: complaint.productName,
     guaranteeDate: complaint.guaranteeDate,
     serialNumber: complaint.serialNumber,
@@ -51,6 +54,7 @@ function toPortal(complaint: ComplaintRecord): PortalComplaint {
     status: complaint.status,
     createdAt: complaint.createdAt,
     ...(complaint.reviewedAt ? { reviewedAt: complaint.reviewedAt } : {}),
+    ...(complaint.replacementStatus ? { replacementStatus: complaint.replacementStatus, preReplacement: Boolean(complaint.preReplacement) } : {}),
   }
 }
 
@@ -80,9 +84,35 @@ export async function POST(request: Request) {
     const customer = (await loadParty(db, 'customer', account.partyId)) as CustomerRecord | null
     if (!customer) throw invalid('Your dealer record was not found. Please contact the office.')
 
-    const productId = text(body.productId, 200)
-    const product = productId ? ((await db.ref(`erp/products/${productId}`).get()).val() as ProductRecord | null) : null
-    if (!product) throw invalid('Select a product.')
+    const complaintType = text(body.complaintType, 40) as ComplaintType
+    if (!COMPLAINT_TYPE_LABELS[complaintType]) throw invalid('Select the complaint type.')
+
+    // One or more products; older portal builds send a single productId instead.
+    const rawLines: unknown[] = Array.isArray(body.items) ? body.items.slice(0, 50) : [body]
+    const products: Record<string, ProductRecord> = {}
+    const typedLines: ProductLine[] = []
+    for (const raw of rawLines) {
+      const line = (raw ?? {}) as Record<string, unknown>
+      const productId = text(line.productId, 200)
+      if (productId && !products[productId]) {
+        const product = (await db.ref(`erp/products/${productId}`).get()).val() as ProductRecord | null
+        if (product) products[productId] = product
+      }
+      const guaranteeRaw = text(line.guaranteeDate, 40)
+      typedLines.push({
+        productId,
+        productName: '',
+        quantity: Number(line.quantity ?? 1),
+        serialNumber: text(line.serialNumber, 120),
+        guaranteeDate: guaranteeRaw && !Number.isNaN(Date.parse(guaranteeRaw)) ? guaranteeRaw.slice(0, 10) : '',
+      })
+    }
+    let items: ProductLine[]
+    try {
+      items = cleanLines(typedLines, products)
+    } catch (reason) {
+      throw invalid(reason instanceof Error ? reason.message : 'Check the products.')
+    }
 
     const problem = text(body.problem, 2000)
     const endCustomerName = text(body.endCustomerName, 200)
@@ -90,20 +120,27 @@ export async function POST(request: Request) {
     if (!problem) throw invalid('Describe the problem.')
     if (!endCustomerName || !endCustomerPhone) throw invalid('Enter the customer name and phone number.')
 
-    const guaranteeRaw = text(body.guaranteeDate, 40)
-    const guaranteeDate = guaranteeRaw && !Number.isNaN(Date.parse(guaranteeRaw)) ? new Date(guaranteeRaw).toISOString() : ''
+    if (items.some((line) => line.serialNumber)) {
+      const replacementsSnapshot = await db.ref('erp/replacements').orderByChild('customerId').equalTo(customer.id).get()
+      const replacements = Object.values((replacementsSnapshot.val() as Record<string, ReplacementRecord> | null) ?? {})
+      const alreadyReplaced = findAlreadyReplaced(items, replacements)
+      if (alreadyReplaced) throw invalid(alreadyReplaced.message)
+    }
+    const summary = summarizeLines(items)
 
     const now = new Date().toISOString()
     const complaintId = createId('complaint')
     const submittedByName = `${customer.name} (Dealer portal)`
     const complaint: ComplaintRecord = {
       id: complaintId,
+      complaintType,
+      items,
       customerId: customer.id,
       customerName: customer.name,
-      productId: product.id,
-      productName: product.name,
-      guaranteeDate,
-      serialNumber: text(body.serialNumber, 120),
+      productId: summary.productId,
+      productName: summary.productName,
+      guaranteeDate: summary.guaranteeDate,
+      serialNumber: summary.serialNumber,
       problem,
       endCustomerName,
       endCustomerPhone,
@@ -124,7 +161,7 @@ export async function POST(request: Request) {
         id: activityId,
         action: 'complaint_submitted',
         module: 'support',
-        message: `${customer.name} submitted a complaint for ${product.name} from the dealer portal.`,
+        message: `${customer.name} submitted complaint ${complaintRef(complaintId)} for ${summary.productName} from the dealer portal.`,
         userId: uid,
         userName: submittedByName,
         createdAt: now,
@@ -132,7 +169,7 @@ export async function POST(request: Request) {
       [`notifications/${notificationId}`]: {
         id: notificationId,
         title: 'Complaint awaiting approval',
-        body: `${customer.name} submitted a complaint for ${product.name} from the dealer portal.`,
+        body: `${customer.name} submitted complaint ${complaintRef(complaintId)} for ${summary.productName} from the dealer portal.`,
         level: 'info',
         read: false,
         createdAt: now,

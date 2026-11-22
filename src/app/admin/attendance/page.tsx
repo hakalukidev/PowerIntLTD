@@ -7,7 +7,7 @@ import { AdminShell } from '@/components/admin/AdminShell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateInput, MonthInput } from '@/components/ui/date-input'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useERP } from '@/lib/erp/provider'
@@ -271,7 +271,7 @@ export default function AttendancePage() {
                 <CardTitle>Monthly sheet & DA</CardTitle>
                 <CardDescription>DA = present days × the employee’s DA per day (set on their employee profile).</CardDescription>
               </div>
-              <Input type="month" value={month} max={currentMonthKey()} onChange={(event) => event.target.value && setMonth(event.target.value)} className="w-44" />
+              <MonthInput value={month} max={currentMonthKey()} onChange={(value) => value && setMonth(value)} className="w-48" />
             </CardHeader>
             <CardContent className="overflow-x-auto">
               {monthlyRows.length === 0 ? (

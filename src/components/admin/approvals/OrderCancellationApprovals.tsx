@@ -34,8 +34,8 @@ export function useOrderCancellationReview(setFeedback: (feedback: Feedback) => 
             : authorizing
               ? `${what} authorized and sent to the Chairman for final approval.`
               : request.action === 'cancel'
-                ? `${request.billNumber} cancelled: its stock is given back and the bill is off the dealer's due.`
-                : `${request.billNumber} brought back: its stock is held again and the bill is back on the dealer's due.`,
+                ? `${request.billNumber} cancelled: its stock is given back and the bill is off the dealer's credit.`
+                : `${request.billNumber} brought back: its stock is held again and the bill is back on the dealer's credit.`,
       })
     } catch (error) {
       setFeedback({ tone: 'error', text: error instanceof Error ? error.message : 'Could not review it.' })
@@ -88,9 +88,9 @@ export function OrderCancellationCard({
           </p>
           <dl className="max-w-sm space-y-1 text-sm">
             <SummaryRow label="Bill (after discount)" value={formatCurrency(request.amount, currency)} />
-            <SummaryRow label="Paid on this order" value={formatCurrency(request.paid, currency)} />
-            <SummaryRow label="Dealer due now" value={formatDealerBalance(currentDue, currency)} />
-            <SummaryRow label="Dealer due after" value={formatDealerBalance(dueAfter, currency)} strong />
+            <SummaryRow label="Debit on this order" value={formatCurrency(request.paid, currency)} />
+            <SummaryRow label="Dealer credit now" value={formatDealerBalance(currentDue, currency)} />
+            <SummaryRow label="Dealer credit after" value={formatDealerBalance(dueAfter, currency)} strong />
           </dl>
           <p className="text-xs text-muted-foreground">
             {cancelling

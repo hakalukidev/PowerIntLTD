@@ -164,6 +164,28 @@ const ZoomTable = React.forwardRef<HTMLTableElement, React.TableHTMLAttributes<H
 )
 ZoomTable.displayName = "ZoomTable"
 
+/**
+ * Zoom bar, pinch zoom and sideways scroll for hand-built tables (or any wide content).
+ * Everything inside follows the shared phone zoom, so plain `<table>`s need no changes.
+ */
+function TableZoomArea({ className, children }: { className?: string; children: React.ReactNode }) {
+  const [zoom, setZoom] = useTableZoom()
+  const areaRef = React.useRef<HTMLDivElement>(null)
+  const zoomRef = React.useRef<HTMLDivElement>(null)
+  usePinchZoom(areaRef, zoomRef, zoom, setZoom)
+
+  return (
+    <div className="relative w-full">
+      <TableZoomBar />
+      <div ref={areaRef} className={cn("w-full overflow-x-auto overscroll-x-contain", className)}>
+        <div ref={zoomRef} className={tableZoomClass} style={{ "--table-zoom": zoom } as React.CSSProperties}>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
@@ -324,5 +346,6 @@ export {
   TableCell,
   TableCaption,
   TableZoomBar,
+  TableZoomArea,
   ZoomTable,
 }

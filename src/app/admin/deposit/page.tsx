@@ -131,7 +131,7 @@ export default function DepositPage() {
           <Card>
             <CardHeader>
               <CardTitle>New deposit</CardTitle>
-              <CardDescription>Goes to your zone’s Authorizer, then the Chairman. The dealer’s due goes down once the Chairman approves it.</CardDescription>
+              <CardDescription>Goes to your zone’s Authorizer, then the Chairman. The dealer’s credit goes down once the Chairman approves it.</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -228,13 +228,13 @@ export default function DepositPage() {
                         <dd className="tabular-nums">{formatCurrency(pendingForCustomer)}</dd>
                       </div>
                       <div className="flex justify-between gap-2 border-t border-border pt-1.5 font-semibold">
-                        <dt>Due amount</dt>
+                        <dt>Credit amount</dt>
                         <dd className={cn('tabular-nums', customer.due > 0 && 'text-rose-600')}>{formatDealerBalance(customer.due)}</dd>
                       </div>
                     </dl>
                   </>
                 ) : (
-                  <p className="text-muted-foreground">Select a dealer to see their address and due.</p>
+                  <p className="text-muted-foreground">Select a dealer to see their address and credit.</p>
                 )}
               </CardContent>
             </Card>

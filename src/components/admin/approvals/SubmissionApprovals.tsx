@@ -79,7 +79,7 @@ export function buildSubmissionRows(kind: EditableSubmissionKind, data: ERPData)
       group: '',
       details: [
         ['Method', deposit.method],
-        ['Current due', formatDealerBalance(data.customers[deposit.customerId]?.due ?? 0)],
+        ['Current credit', formatDealerBalance(data.customers[deposit.customerId]?.due ?? 0)],
         ['Note', deposit.note],
       ],
       submittedById: deposit.submittedById,

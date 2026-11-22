@@ -52,5 +52,5 @@ export async function recomputeCustomerDue(db: Database, customerId: string): Pr
       return due
     }
   }
-  throw new Error('The dealer ledger kept changing; the due will be recomputed on the next change.')
+  throw new Error('The dealer ledger kept changing; the credit will be recomputed on the next change.')
 }

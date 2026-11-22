@@ -100,7 +100,7 @@ export async function downloadJoiningLetter(employee: EmployeeRecord, context: J
   doc.setFont('helvetica', 'normal')
   y += 5
   const terms = [
-    `Commission is paid only when you reach at least ${TARGET_ACHIEVEMENT_HOLD_THRESHOLD}% of your monthly target, and only for the share of your credit sales whose due money you have collected.`,
+    `Commission is paid only when you reach at least ${TARGET_ACHIEVEMENT_HOLD_THRESHOLD}% of your monthly target, and only for the share of your credit sales whose credit money you have collected.`,
     'If the target is not reached, no commission is paid for that month unless the owner authorizes it on application.',
     'Any advance taken during a month is deducted from that month\'s pay. The payable amount is worked out after the month ends.',
     'You are expected to follow the company\'s policies and keep company and client information confidential.',

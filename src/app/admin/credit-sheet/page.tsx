@@ -27,7 +27,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateInput, DateRangeInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, ZoomTable } from '@/components/ui/table'
 import { useERP } from '@/lib/erp/provider'
@@ -380,7 +380,7 @@ export default function CreditSheetPage() {
     const groupTables: SheetPdfTable[] = creditSheetGroups.map((group) => ({
       title: group.name,
       titleKind: 'group',
-      head: ['SL', 'Dealer', 'Owner', 'Mobile', ...extraHeaders, 'Total purchase', 'Paid', 'Due (credit)'],
+      head: ['SL', 'Dealer', 'Owner', 'Mobile', ...extraHeaders, 'Total purchase', 'Debit', 'Credit'],
       numeric: [amountStart - 1, amountStart, amountStart + 1, amountStart + 2],
       rows: [
         ...group.rows.map((row, index) => ({
@@ -412,7 +412,7 @@ export default function CreditSheetPage() {
     const summaryTable: SheetPdfTable = {
       title: `${groupLabel}-wise summary`,
       titleKind: 'section',
-      head: [groupLabel, 'Dealers', 'Quantity', 'Total purchase', 'Paid', 'Due (credit)'],
+      head: [groupLabel, 'Dealers', 'Quantity', 'Total purchase', 'Debit', 'Credit'],
       numeric: [1, 2, 3, 4, 5],
       rows: [
         ...creditSheetGroups.map((group) => ({
@@ -442,7 +442,7 @@ export default function CreditSheetPage() {
             <thead>
               <tr>
                 <th>SL</th><th>Dealer</th><th>Owner</th><th>Mobile</th>${extraHeaders}<th class="numeric">Quantity</th>
-                <th class="numeric">Total purchase</th><th class="numeric">Paid</th><th class="numeric">Due (credit)</th>
+                <th class="numeric">Total purchase</th><th class="numeric">Debit</th><th class="numeric">Credit</th>
               </tr>
             </thead>
             <tbody>
@@ -480,7 +480,7 @@ export default function CreditSheetPage() {
       <p class="section-title">${escapeHtml(groupLabel)}-wise summary</p>
       <table>
         <thead>
-          <tr><th>${escapeHtml(groupLabel)}</th><th class="numeric">Dealers</th><th class="numeric">Quantity</th><th class="numeric">Total purchase</th><th class="numeric">Paid</th><th class="numeric">Due (credit)</th></tr>
+          <tr><th>${escapeHtml(groupLabel)}</th><th class="numeric">Dealers</th><th class="numeric">Quantity</th><th class="numeric">Total purchase</th><th class="numeric">Debit</th><th class="numeric">Credit</th></tr>
         </thead>
         <tbody>
           ${creditSheetGroups
@@ -875,21 +875,13 @@ export default function CreditSheetPage() {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">From</p>
-                  <DateInput
-                    value={commitmentPdf.from}
+                  <p className="text-xs text-muted-foreground">Date range</p>
+                  <DateRangeInput
+                    from={commitmentPdf.from}
+                    to={commitmentPdf.to}
                     disabled={commitmentPdf.status === 'none'}
-                    onChange={(value) => setCommitmentPdf((current) => ({ ...current, from: value }))}
-                    className="h-9 w-40"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">To</p>
-                  <DateInput
-                    value={commitmentPdf.to}
-                    disabled={commitmentPdf.status === 'none'}
-                    onChange={(value) => setCommitmentPdf((current) => ({ ...current, to: value }))}
-                    className="h-9 w-40"
+                    onChange={(from, to) => setCommitmentPdf((current) => ({ ...current, from, to }))}
+                    className="h-9 w-64"
                   />
                 </div>
                 <p className="pb-2 text-xs text-muted-foreground">
@@ -1024,8 +1016,8 @@ export default function CreditSheetPage() {
             // Paid reads green and due reads red so the two are told apart at a glance.
             ['Dealers', metrics.dealers.toLocaleString('en-BD'), 'Matching current filters', 'border-t-sky-500 from-sky-500/12', 'text-sky-700 dark:text-sky-300'],
             ['Total purchase', formatAmount(metrics.purchase), 'From sales history', 'border-t-violet-500 from-violet-500/12', 'text-violet-700 dark:text-violet-300'],
-            ['Paid', formatAmount(metrics.paid), 'Payments received', 'border-t-emerald-500 from-emerald-500/12', 'text-emerald-700 dark:text-emerald-300'],
-            ['Due (credit)', formatAmount(metrics.due), 'Outstanding across dealers', 'border-t-rose-500 from-rose-500/12', 'text-rose-700 dark:text-rose-300'],
+            ['Debit', formatAmount(metrics.paid), 'Payments received', 'border-t-emerald-500 from-emerald-500/12', 'text-emerald-700 dark:text-emerald-300'],
+            ['Credit', formatAmount(metrics.due), 'Outstanding across dealers', 'border-t-rose-500 from-rose-500/12', 'text-rose-700 dark:text-rose-300'],
           ].map(([label, value, note, tile, valueTone]) => (
             <Card key={label} className={`border-t-[3px] border-border/70 bg-gradient-to-br to-transparent shadow-sm ${tile}`}>
               <CardContent className="p-4 sm:p-5">
@@ -1131,12 +1123,15 @@ export default function CreditSheetPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">From date</p>
-                <DateInput value={dateFrom} onChange={(value) => setDateFrom(value)} />
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">To date</p>
-                <DateInput value={dateTo} onChange={(value) => setDateTo(value)} />
+                <p className="text-xs font-medium text-muted-foreground">Date range</p>
+                <DateRangeInput
+                  from={dateFrom}
+                  to={dateTo}
+                  onChange={(start, end) => {
+                    setDateFrom(start)
+                    setDateTo(end)
+                  }}
+                />
               </div>
               <div className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">Min purchase</p>
@@ -1191,8 +1186,8 @@ export default function CreditSheetPage() {
                               {showSubZoneColumn ? <TableHead>Sub-zone</TableHead> : null}
                               <TableHead className="text-right">Quantity</TableHead>
                               <TableHead className="text-right">Total purchase</TableHead>
-                              <TableHead className="text-right">Paid</TableHead>
-                              <TableHead className="text-right">Due (credit)</TableHead>
+                              <TableHead className="text-right">Debit</TableHead>
+                              <TableHead className="text-right">Credit</TableHead>
                               <TableHead className="text-right">Details</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -1258,8 +1253,8 @@ export default function CreditSheetPage() {
                             <TableHead className="text-right">Dealers</TableHead>
                             <TableHead className="text-right">Quantity</TableHead>
                             <TableHead className="text-right">Total purchase</TableHead>
-                            <TableHead className="text-right">Paid</TableHead>
-                            <TableHead className="text-right">Due (credit)</TableHead>
+                            <TableHead className="text-right">Debit</TableHead>
+                            <TableHead className="text-right">Credit</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>

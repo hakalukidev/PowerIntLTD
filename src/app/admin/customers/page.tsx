@@ -18,13 +18,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateInput, DateRangeInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { deleteCloudinaryImage, uploadImageToCloudinary } from '@/lib/cloudinary'
 import { openingDueEntryId } from '@/lib/erp/ledger'
 import { useERP } from '@/lib/erp/provider'
+import { lineItems } from '@/lib/erp/replacementLinks'
 import type { CustomerCommitment, CustomerInput, CustomerRecord, DocumentPhoto } from '@/lib/erp/types'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { groupRemindersByDate, localToday, pendingCommitmentReminders } from '@/lib/erp/commitmentReminders'
@@ -286,7 +287,7 @@ export default function CustomersPage() {
 
   const creditEntries = useMemo(() => Object.values(data?.creditLedgerEntries ?? {}), [data?.creditLedgerEntries])
 
-  // Approved replacements per dealer: pieces given to them, and faulty pieces received back from them,
+  // Approved replacements per dealer: pieces given to them, and faulty pieces they returned (Replacement Return),
   // with how many records and the latest one's date.
   const replacementTotals = useMemo(() => {
     type Tally = { pieces: number; records: number; last: string }
@@ -294,13 +295,15 @@ export default function CustomersPage() {
       const tally = map.get(customerId) ?? { pieces: 0, records: 0, last: '' }
       map.set(customerId, { pieces: tally.pieces + pieces, records: tally.records + 1, last: date > tally.last ? date : tally.last })
     }
+    // Every product line counts, so a return of several products adds all their pieces.
+    const piecesOf = (record: Parameters<typeof lineItems>[0]) => lineItems(record).reduce((sum, line) => sum + line.quantity, 0)
     const given = new Map<string, Tally>()
     const received = new Map<string, Tally>()
     toArray(data?.replacements).forEach((record) => {
-      if (record.status === 'approved') add(given, record.customerId, record.quantity ?? 1, record.createdAt)
+      if (record.status === 'approved') add(given, record.customerId, piecesOf(record), record.createdAt)
     })
     toArray(data?.replacementReturns).forEach((record) => {
-      if (record.status === 'approved') add(received, record.customerId, record.quantity ?? 1, record.date || record.createdAt)
+      if (record.status === 'approved') add(received, record.customerId, piecesOf(record), record.date || record.createdAt)
     })
     return { given, received }
   }, [data?.replacements, data?.replacementReturns])
@@ -954,8 +957,8 @@ export default function CustomersPage() {
           {[
             ['Orders', customerOrders.length.toLocaleString('en-BD')],
             ['Purchase', formatCurrency(purchaseTotal, currency)],
-            ['Paid', formatCurrency(paidTotal, currency)],
-            ['Due', formatDealerBalance(customer.due, currency)],
+            ['Debit', formatCurrency(paidTotal, currency)],
+            ['Credit', formatDealerBalance(customer.due, currency)],
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-border/70 p-3">
               <p className="text-xs text-muted-foreground">{label}</p>
@@ -1021,7 +1024,7 @@ export default function CustomersPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Total</TableHead>
-                    <TableHead className="text-right">Due</TableHead>
+                    <TableHead className="text-right">Credit</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1380,7 +1383,7 @@ export default function CustomersPage() {
           {[
             ['Dealers', metrics.totalCustomers.toLocaleString('en-BD'), 'Active CRM records'],
             ['Total purchase', formatCurrency(metrics.purchaseTotal, currency), 'From sales history'],
-            ['Due balance', metrics.dueTotal.toLocaleString('en-BD', { maximumFractionDigits: 0 }), 'Dealer ledger due'],
+            ['Credit balance', metrics.dueTotal.toLocaleString('en-BD', { maximumFractionDigits: 0 }), 'Dealer ledger credit'],
           ].map(([label, value, note]) => (
             <Card key={label} className="border-border/70 shadow-sm">
               <CardContent className="p-4 sm:p-5">
@@ -1492,12 +1495,15 @@ export default function CustomersPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">From date</p>
-                <DateInput value={dateFrom} onChange={(value) => setDateFrom(value)} />
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">To date</p>
-                <DateInput value={dateTo} onChange={(value) => setDateTo(value)} />
+                <p className="text-xs font-medium text-muted-foreground">Date range</p>
+                <DateRangeInput
+                  from={dateFrom}
+                  to={dateTo}
+                  onChange={(start, end) => {
+                    setDateFrom(start)
+                    setDateTo(end)
+                  }}
+                />
               </div>
             </div>
             {reminderOnly ? renderCommitmentReminders() : null}
@@ -1509,10 +1515,10 @@ export default function CustomersPage() {
                     <TableHead>Contact</TableHead>
                     <TableHead>Location</TableHead>
                     <TableHead>Purchase</TableHead>
-                    <TableHead>Total Paid</TableHead>
-                    <TableHead>Due</TableHead>
+                    <TableHead>Total Debit</TableHead>
+                    <TableHead>Credit</TableHead>
                     <TableHead className="text-right">Replacement Given</TableHead>
-                    <TableHead className="text-right">Replacement Received</TableHead>
+                    <TableHead className="text-right" title="Total faulty products the dealer returned (approved Replacement Returns)">Replacement Return</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1578,10 +1584,11 @@ export default function CustomersPage() {
                           <span className="max-md:whitespace-nowrap">{customer.phone}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="md:min-w-48">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="hidden h-4 w-4 text-muted-foreground md:block" />
-                          <span>{customer.location || 'N/A'}</span>
+                      {/* Compact: small text, at most two lines; the full address shows on hover. */}
+                      <TableCell className="min-w-32 max-w-48 py-2 md:min-w-36">
+                        <div className="flex items-start gap-1.5" title={customer.location || undefined}>
+                          <MapPin className="mt-0.5 hidden h-3 w-3 shrink-0 text-muted-foreground md:block" />
+                          <span className="line-clamp-2 break-words text-xs leading-snug text-muted-foreground">{customer.location || 'N/A'}</span>
                         </div>
                       </TableCell>
                       <TableCell className="md:min-w-44">
@@ -1713,8 +1720,8 @@ export default function CustomersPage() {
             <DialogTitle>{editingCustomer ? 'Edit dealer' : 'Add new dealer'}</DialogTitle>
             <DialogDescription>
               {editingCustomer
-                ? 'Update contact details and due balance.'
-                : 'Just the essentials — you can add due balance later from the dealer list.'}
+                ? 'Update contact details and credit balance.'
+                : 'Just the essentials — you can add credit balance later from the dealer list.'}
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-5" onSubmit={handleSubmit}>
@@ -1918,9 +1925,9 @@ export default function CustomersPage() {
             </div>
 
             <div className="space-y-4 rounded-2xl border border-border/70 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Opening due</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Opening credit</p>
               <label className="block space-y-2">
-                <span className="text-sm font-medium text-foreground">Opening due ({currency ?? 'BDT'})</span>
+                <span className="text-sm font-medium text-foreground">Opening credit ({currency ?? 'BDT'})</span>
                 <Input
                   type="number"
                   min="0"
@@ -1929,7 +1936,7 @@ export default function CustomersPage() {
                   placeholder="0"
                 />
                 <span className="block text-xs text-muted-foreground">
-                  What the dealer owed before their orders were recorded here. It is the first line of their ledger; the due balance is worked out from the ledger.
+                  What the dealer owed before their orders were recorded here. It is the first line of their ledger; the credit balance is worked out from the ledger.
                 </span>
               </label>
             </div>

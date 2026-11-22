@@ -12,37 +12,101 @@ import {
   Printer,
   ReceiptText,
   Trash2,
+  Truck,
   Wallet,
 } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { FinancePieChart, foldSlices } from '@/components/admin/finance/FinancePieChart'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateInput, DateRangeInput, MonthInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { ExpenseInput, OrderRecord } from '@/lib/erp/types'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { ExpenseInput, OrderRecord, SupplierPaymentMethod } from '@/lib/erp/types'
 import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { countedOrders, formatCurrency, formatDate, formatTableAmount, getExpenseCategories, isApprovedExpense, receivableOf, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 
+/** Local calendar day as `YYYY-MM-DD`. */
 function dateInputValue(date = new Date()) {
-  return date.toISOString().slice(0, 10)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function monthInputValue(date = new Date()) {
-  return date.toISOString().slice(0, 7)
+  return dateInputValue(date).slice(0, 7)
 }
 
-function isSameDate(value: string, target: string) {
-  return value.slice(0, 10) === target
+/** The local day of a stored value: plain `YYYY-MM-DD` dates as they are, timestamps in local time. */
+function recordDay(value: string) {
+  if (!value) return ''
+  if (value.length <= 10) return value
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value.slice(0, 10) : dateInputValue(date)
 }
 
 function isSameMonth(value: string, target: string) {
-  return value.slice(0, 7) === target
+  return recordDay(value).slice(0, 7) === target
+}
+
+type PeriodMode = 'daily' | 'last7' | 'last15' | 'monthly' | 'lastMonth' | 'yearly' | 'custom'
+
+const periodLabels: Record<PeriodMode, string> = {
+  daily: 'Today',
+  last7: 'Last 7 days',
+  last15: 'Last 15 days',
+  monthly: 'Monthly',
+  lastMonth: 'Last month',
+  yearly: 'Yearly',
+  custom: 'Custom range',
+}
+
+function addDays(date: Date, days: number) {
+  const next = new Date(date)
+  next.setDate(next.getDate() + days)
+  return next
+}
+
+/** Inclusive `YYYY-MM-DD` bounds of the chosen reporting period. */
+function periodRange(
+  mode: PeriodMode,
+  options: { date: string; month: string; year: string; customStart: string; customEnd: string }
+): { start: string; end: string } {
+  const today = new Date()
+  switch (mode) {
+    case 'daily':
+      return { start: options.date, end: options.date }
+    case 'last7':
+      // Today and the 6 days before it.
+      return { start: dateInputValue(addDays(today, -6)), end: dateInputValue(today) }
+    case 'last15':
+      return { start: dateInputValue(addDays(today, -14)), end: dateInputValue(today) }
+    case 'monthly':
+    case 'lastMonth': {
+      const [year, month] =
+        mode === 'monthly'
+          ? options.month.split('-').map(Number)
+          : [today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear(), today.getMonth() === 0 ? 12 : today.getMonth()]
+      const lastDay = new Date(year, month, 0).getDate()
+      const key = `${year}-${String(month).padStart(2, '0')}`
+      return { start: `${key}-01`, end: `${key}-${String(lastDay).padStart(2, '0')}` }
+    }
+    case 'yearly':
+      return { start: `${options.year}-01-01`, end: `${options.year}-12-31` }
+    case 'custom': {
+      const start = options.customStart || options.customEnd
+      const end = options.customEnd || options.customStart
+      return start <= end ? { start, end } : { start: end, end: start }
+    }
+  }
+}
+
+function inRange(value: string, range: { start: string; end: string }) {
+  const day = recordDay(value)
+  return Boolean(day) && day >= range.start && day <= range.end
 }
 
 function escapeHtml(value: string) {
@@ -59,6 +123,12 @@ function getOrderCost(order: OrderRecord) {
 }
 
 const emptyExpenseForm = { category: '', amount: '0', note: '', date: dateInputValue() }
+
+const supplierPaymentMethodLabels: Record<SupplierPaymentMethod, string> = {
+  bank: 'Bank',
+  cash: 'Cash',
+  goods: 'Goods',
+}
 
 function SectionHeader({
   icon: Icon,
@@ -84,9 +154,24 @@ function SectionHeader({
 
 export default function FinancePage() {
   const { data, saveExpense, deleteExpense, changesNeedApproval } = useERP()
-  const [mode, setMode] = useState<'daily' | 'monthly'>('daily')
-  const [selectedDate, setSelectedDate] = useState(dateInputValue())
+  const [mode, setMode] = useState<PeriodMode>('daily')
+  const [selectedDate] = useState(dateInputValue())
   const [selectedMonth, setSelectedMonth] = useState(monthInputValue())
+  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()))
+  const [customStart, setCustomStart] = useState(() => dateInputValue(addDays(new Date(), -29)))
+  const [customEnd, setCustomEnd] = useState(dateInputValue())
+  const range = useMemo(
+    () => periodRange(mode, { date: selectedDate, month: selectedMonth, year: selectedYear, customStart, customEnd }),
+    [mode, selectedDate, selectedMonth, selectedYear, customStart, customEnd]
+  )
+  /** From / To date edits: keeps the other end of the current period and switches to a custom range. */
+  function setRange(start: string, end: string) {
+    if (!start || !end) return
+    setCustomStart(start)
+    setCustomEnd(end)
+    setMode('custom')
+  }
+  const rangeLabel = range.start === range.end ? formatDate(range.start) : `${formatDate(range.start)} – ${formatDate(range.end)}`
   const [feedback, setFeedback] = useState<string | null>(null)
   const [expenseForm, setExpenseForm] = useState(emptyExpenseForm)
 
@@ -114,11 +199,21 @@ export default function FinancePage() {
     [data?.settings.expenseCategories, expenses]
   )
 
-  const filteredExpenses = useMemo(() => {
-    return expenses.filter((expense) =>
-      mode === 'daily' ? isSameDate(expense.date, selectedDate) : isSameMonth(expense.date, selectedMonth)
+  // Years that have any orders, purchases or expenses, plus the current year.
+  const yearOptions = useMemo(() => {
+    const years = new Set([String(new Date().getFullYear()), selectedYear])
+    ;[...orders.map((order) => order.createdAt), ...purchases.map((purchase) => purchase.createdAt), ...expenses.map((expense) => expense.date)].forEach(
+      (value) => {
+        const year = recordDay(value).slice(0, 4)
+        if (/^\d{4}$/.test(year)) years.add(year)
+      }
     )
-  }, [mode, expenses, selectedDate, selectedMonth])
+    return Array.from(years).sort((left, right) => right.localeCompare(left))
+  }, [orders, purchases, expenses, selectedYear])
+
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter((expense) => inRange(expense.date, range))
+  }, [expenses, range])
 
   const expenseTotal = useMemo(
     () => filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0),
@@ -156,16 +251,54 @@ export default function FinancePage() {
   }
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) =>
-      mode === 'daily' ? isSameDate(order.createdAt, selectedDate) : isSameMonth(order.createdAt, selectedMonth)
-    )
-  }, [mode, orders, selectedDate, selectedMonth])
+    return orders.filter((order) => inRange(order.createdAt, range))
+  }, [orders, range])
 
   const filteredPurchases = useMemo(() => {
-    return purchases.filter((purchase) =>
-      mode === 'daily' ? isSameDate(purchase.createdAt, selectedDate) : isSameMonth(purchase.createdAt, selectedMonth)
-    )
-  }, [mode, purchases, selectedDate, selectedMonth])
+    return purchases.filter((purchase) => inRange(purchase.createdAt, range))
+  }, [purchases, range])
+
+  // Supplier payments come straight from the payment records (Suppliers sheet / payment form), one row per
+  // record id, so a payment can never be counted twice. Only approved payments count; pending ones are shown apart.
+  const periodSupplierPayments = useMemo(
+    () =>
+      toArray(data?.supplierPayments)
+        .filter((payment) => payment.status !== 'rejected' && inRange(payment.date || payment.createdAt, range))
+        .sort((left, right) => (right.date || right.createdAt).localeCompare(left.date || left.createdAt)),
+    [data?.supplierPayments, range]
+  )
+  const approvedSupplierPayments = useMemo(
+    () => periodSupplierPayments.filter((payment) => payment.status === 'approved'),
+    [periodSupplierPayments]
+  )
+  const supplierPaymentTotal = useMemo(
+    () => approvedSupplierPayments.reduce((sum, payment) => sum + payment.amount, 0),
+    [approvedSupplierPayments]
+  )
+  const pendingSupplierPayments = useMemo(() => {
+    const pending = periodSupplierPayments.filter((payment) => payment.status === 'pending')
+    return { count: pending.length, total: pending.reduce((sum, payment) => sum + payment.amount, 0) }
+  }, [periodSupplierPayments])
+  const supplierPaymentsBySupplier = useMemo(() => {
+    const totals = new Map<string, { supplierId: string; name: string; count: number; total: number }>()
+    approvedSupplierPayments.forEach((payment) => {
+      const row = totals.get(payment.supplierId) ?? {
+        supplierId: payment.supplierId,
+        name: data?.suppliers[payment.supplierId]?.name ?? payment.supplierName,
+        count: 0,
+        total: 0,
+      }
+      row.count += 1
+      row.total += payment.amount
+      totals.set(payment.supplierId, row)
+    })
+    return Array.from(totals.values()).sort((left, right) => right.total - left.total)
+  }, [approvedSupplierPayments, data?.suppliers])
+  const expensesByCategory = useMemo(() => {
+    const totals = new Map<string, number>()
+    filteredExpenses.forEach((expense) => totals.set(expense.category || 'Other', (totals.get(expense.category || 'Other') ?? 0) + expense.amount))
+    return Array.from(totals.entries()).sort((left, right) => right[1] - left[1])
+  }, [filteredExpenses])
 
   const finance = useMemo(() => {
     const revenue = filteredOrders.reduce((sum, order) => sum + order.total, 0)
@@ -198,7 +331,8 @@ export default function FinancePage() {
   }, [filteredOrders, filteredPurchases, suppliers, expenseTotal])
 
   const monthlyRows = useMemo(() => {
-    const year = Number(selectedMonth.slice(0, 4)) || new Date().getFullYear()
+    // The year the selected period ends in.
+    const year = Number(range.end.slice(0, 4)) || new Date().getFullYear()
 
     return Array.from({ length: 12 }).map((_, index) => {
       const monthKey = `${year}-${String(index + 1).padStart(2, '0')}`
@@ -222,7 +356,7 @@ export default function FinancePage() {
         profit: revenue - cogs,
       }
     })
-  }, [orders, purchases, selectedMonth])
+  }, [orders, purchases, range.end])
 
   function buildInvoiceHtml(order: OrderRecord) {
     const customer = customers.find((entry) => entry.id === order.customerId)
@@ -294,7 +428,7 @@ export default function FinancePage() {
             <div class="box">
               <strong>Payment</strong>
               <p>Cash: ${formatCurrency(order.paid, currency)}</p>
-              <p>Due: ${formatCurrency(order.due, currency)}</p>
+              <p>Credit: ${formatCurrency(order.due, currency)}</p>
             </div>
           </div>
           <table>
@@ -306,7 +440,7 @@ export default function FinancePage() {
             <div><span>Discount</span><strong>${formatCurrency(order.discount ?? 0, currency)}</strong></div>
             <div><span>Payable amount</span><strong>${formatCurrency(order.total, currency)}</strong></div>
             <div><span>Cash</span><strong>${formatCurrency(order.paid, currency)}</strong></div>
-            <div class="grand"><span>Due amount</span><strong>${formatCurrency(order.due, currency)}</strong></div>
+            <div class="grand"><span>Credit amount</span><strong>${formatCurrency(order.due, currency)}</strong></div>
           </div>
           <p class="print-date">${formatDate(order.createdAt)}</p>
           <script>
@@ -340,21 +474,41 @@ export default function FinancePage() {
         <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-medium text-foreground">Reporting period</p>
-            <p className="text-xs text-muted-foreground">Choose a day or month to scope the figures below.</p>
+            <p className="text-xs text-muted-foreground">
+              Every figure, invoice and expense below is for <span className="font-medium text-foreground">{rangeLabel}</span>.
+            </p>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Select value={mode} onValueChange={(value) => setMode(value as typeof mode)}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
+            <Select value={mode} onValueChange={(value) => setMode(value as PeriodMode)}>
               <SelectTrigger className="w-full sm:w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="monthly">Monthly</SelectItem>
+                {(Object.keys(periodLabels) as PeriodMode[]).map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {periodLabels[key]}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            {mode === 'daily' ? (
-              <DateInput className="w-full sm:w-52" value={selectedDate} onChange={(value) => setSelectedDate(value)} />
-            ) : (
-              <Input className="w-full sm:w-52" type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} />
-            )}
+            {mode === 'monthly' ? (
+              <MonthInput className="w-full sm:w-48" value={selectedMonth} onChange={setSelectedMonth} />
+            ) : null}
+            {mode === 'yearly' ? (
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger className="w-full sm:w-32"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {yearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            {/* Always shows the period's dates; changing either one makes it a custom range. */}
+            <label className="block space-y-1">
+              <span className="block text-xs font-medium text-muted-foreground">Date range</span>
+              <DateRangeInput className="w-full sm:w-64" from={range.start} to={range.end} onChange={setRange} clearable={false} />
+            </label>
           </div>
         </div>
 
@@ -371,8 +525,8 @@ export default function FinancePage() {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {[
               ['Revenue / Sales', formatCurrency(finance.revenue, currency), ArrowUpRight, 'Total invoice value'],
-              ['Cash received', formatCurrency(finance.cashIn, currency), Wallet, 'Paid amount collected'],
-              ['Customer due', formatCurrency(finance.receivable, currency), ReceiptText, 'Receivable balance'],
+              ['Cash received', formatCurrency(finance.cashIn, currency), Wallet, 'Debit amount collected'],
+              ['Customer credit', formatCurrency(finance.receivable, currency), ReceiptText, 'Receivable balance'],
               ['Gross profit/loss', formatCurrency(finance.grossProfit, currency), finance.grossProfit >= 0 ? ArrowUpRight : ArrowDownLeft, 'Sales minus product cost'],
             ].map(([label, value, Icon, note]) => {
               const MetricIcon = Icon as typeof ArrowUpRight
@@ -408,6 +562,71 @@ export default function FinancePage() {
               </Card>
             ))}
           </div>
+
+          <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
+            <a href="#finance-expenses" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Card className="h-full border-border/70 shadow-sm transition-colors hover:border-primary/40">
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <ListChecks className="h-4 w-4" />
+                    Expense
+                  </div>
+                  <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{formatCurrency(expenseTotal, currency)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {filteredExpenses.length.toLocaleString('en-BD')} {filteredExpenses.length === 1 ? 'expense' : 'expenses'} in period
+                    {expensesByCategory.length ? ` · most on ${expensesByCategory[0][0]}` : ''}
+                  </p>
+                </CardContent>
+              </Card>
+            </a>
+            <a href="#finance-supplier-payments" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Card className="h-full border-border/70 shadow-sm transition-colors hover:border-primary/40">
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Truck className="h-4 w-4" />
+                    Suppliers payment
+                  </div>
+                  <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{formatCurrency(supplierPaymentTotal, currency)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {approvedSupplierPayments.length.toLocaleString('en-BD')} approved {approvedSupplierPayments.length === 1 ? 'payment' : 'payments'} to{' '}
+                    {supplierPaymentsBySupplier.length.toLocaleString('en-BD')} {supplierPaymentsBySupplier.length === 1 ? 'supplier' : 'suppliers'}
+                    {pendingSupplierPayments.count ? ` · ${formatCurrency(pendingSupplierPayments.total, currency)} awaiting approval` : ''}
+                  </p>
+                </CardContent>
+              </Card>
+            </a>
+          </div>
+
+          {/* Financial performance: each chart follows the reporting period. */}
+          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+            <FinancePieChart
+              title="Sales vs Purchase"
+              description="Invoiced sales against inventory purchases in the period."
+              currency={currency}
+              slices={[
+                { key: 'sales', label: 'Sales', value: finance.revenue },
+                { key: 'purchase', label: 'Purchase', value: finance.purchaseExpense },
+              ]}
+              emptyText="No sales or purchases in this period."
+            />
+            <FinancePieChart
+              title="Total expense breakdown"
+              description="Approved expenses by category in the period."
+              currency={currency}
+              slices={foldSlices(expensesByCategory.map(([category, total]) => ({ key: `cat:${category}`, label: category, value: total })))}
+              emptyText="No expenses in this period."
+            />
+            <FinancePieChart
+              title="Debit vs Credit"
+              description="Amount collected (debit) against amount still on credit for the period's invoices."
+              currency={currency}
+              slices={[
+                { key: 'debit', label: 'Debit (collected)', value: finance.cashIn },
+                { key: 'credit', label: 'Credit (receivable)', value: finance.receivable },
+              ]}
+              emptyText="No invoices in this period."
+            />
+          </div>
         </section>
 
         <Separator />
@@ -436,7 +655,7 @@ export default function FinancePage() {
                         <TableHead>Client</TableHead>
                         <TableHead>Sales</TableHead>
                         <TableHead>Cash</TableHead>
-                        <TableHead>Due</TableHead>
+                        <TableHead>Credit</TableHead>
                         <TableHead>Profit</TableHead>
                         <TableHead className="text-right">PDF</TableHead>
                       </TableRow>
@@ -492,7 +711,7 @@ export default function FinancePage() {
                   <p className="mt-1 text-xs text-muted-foreground">Shipping + customs + other costs</p>
                 </div>
                 <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">
-                  <p className="text-sm text-muted-foreground">Total customer ledger due</p>
+                  <p className="text-sm text-muted-foreground">Total customer ledger credit</p>
                   <p className="mt-2 text-2xl font-semibold">{formatCurrency(customers.reduce((sum, customer) => sum + receivableOf(customer.due), 0), currency)}</p>
                 </div>
                 <div className="rounded-2xl border border-border/70 bg-muted/30 p-4">
@@ -516,7 +735,7 @@ export default function FinancePage() {
         <Separator />
 
         {/* Section: Expenses */}
-        <section className="space-y-4">
+        <section id="finance-expenses" className="scroll-mt-24 space-y-4">
           <SectionHeader
             icon={ListChecks}
             title="Expenses"
@@ -596,7 +815,16 @@ export default function FinancePage() {
                 <CardTitle>Expenses this period</CardTitle>
                 <CardDescription>Total: {formatCurrency(expenseTotal, currency)}</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                {expensesByCategory.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {expensesByCategory.map(([category, total]) => (
+                      <span key={category} className="rounded-full border border-border/70 bg-muted/30 px-3 py-1 text-xs">
+                        {category}: <span className="font-semibold tabular-nums">{formatCurrency(total, currency)}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="overflow-x-auto rounded-2xl border border-border/70">
                   <Table>
                     <TableHeader>
@@ -638,6 +866,153 @@ export default function FinancePage() {
                         </TableRow>
                       ) : null}
                     </TableBody>
+                    {filteredExpenses.length > 0 ? (
+                      <TableFooter>
+                        <TableRow className="font-semibold">
+                          <TableCell colSpan={2}>Total</TableCell>
+                          <TableCell>{formatTableAmount(expenseTotal, currency)}</TableCell>
+                          <TableCell colSpan={2} />
+                        </TableRow>
+                      </TableFooter>
+                    ) : null}
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
+        <Separator />
+
+        {/* Section: Suppliers payment */}
+        <section id="finance-supplier-payments" className="scroll-mt-24 space-y-4">
+          <SectionHeader
+            icon={Truck}
+            title="Suppliers payment"
+            description="Every payment recorded to a supplier, added here automatically from the supplier payment records."
+          />
+
+          <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
+            <Card className="border-border/70 shadow-sm">
+              <CardHeader>
+                <CardTitle>Paid by supplier</CardTitle>
+                <CardDescription>Total paid: {formatCurrency(supplierPaymentTotal, currency)}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {pendingSupplierPayments.count ? (
+                  <p className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-xs text-amber-800 dark:border-amber-900 dark:text-amber-300">
+                    {pendingSupplierPayments.count} {pendingSupplierPayments.count === 1 ? 'payment' : 'payments'} worth{' '}
+                    {formatCurrency(pendingSupplierPayments.total, currency)} {pendingSupplierPayments.count === 1 ? 'is' : 'are'} awaiting approval and
+                    not counted yet.
+                  </p>
+                ) : null}
+                <div className="overflow-x-auto rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                        <TableHead>Supplier</TableHead>
+                        <TableHead className="text-right">Payments</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {supplierPaymentsBySupplier.map((row) => (
+                        <TableRow key={row.supplierId}>
+                          <TableCell className="font-medium">{row.name}</TableCell>
+                          <TableCell className="text-right tabular-nums">{row.count}</TableCell>
+                          <TableCell className="text-right">{formatTableAmount(row.total, currency)}</TableCell>
+                        </TableRow>
+                      ))}
+                      {supplierPaymentsBySupplier.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                            No supplier payments in this period.
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
+                    </TableBody>
+                    {supplierPaymentsBySupplier.length > 0 ? (
+                      <TableFooter>
+                        <TableRow className="font-semibold">
+                          <TableCell>Total</TableCell>
+                          <TableCell className="text-right tabular-nums">{approvedSupplierPayments.length}</TableCell>
+                          <TableCell className="text-right">{formatTableAmount(supplierPaymentTotal, currency)}</TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    ) : null}
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/70 shadow-sm">
+              <CardHeader>
+                <CardTitle>Supplier payments this period</CardTitle>
+                <CardDescription>Details of each payment. Record new ones from the Suppliers sheet or Supplier Payment form.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                        <TableHead>Date</TableHead>
+                        <TableHead>Supplier</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Details</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {periodSupplierPayments.map((payment) => {
+                        const details =
+                          payment.method === 'goods'
+                            ? [payment.goodsQuantity && payment.goodsProductName ? `${payment.goodsQuantity} × ${payment.goodsProductName}` : payment.goodsProductName, payment.purpose]
+                            : [
+                                payment.method === 'bank'
+                                  ? [payment.fromLabel, payment.toLabel].filter(Boolean).join(' → ')
+                                  : payment.cashReceiver && `Received by ${payment.cashReceiver}`,
+                                payment.purpose,
+                                payment.note,
+                              ]
+                        return (
+                          <TableRow key={payment.id} className={cn(payment.status === 'pending' && 'text-muted-foreground')}>
+                            <TableCell className="whitespace-nowrap">{formatDate(payment.date || payment.createdAt)}</TableCell>
+                            <TableCell className="font-medium">{data?.suppliers[payment.supplierId]?.name ?? payment.supplierName}</TableCell>
+                            <TableCell>{supplierPaymentMethodLabels[payment.method] ?? payment.method}</TableCell>
+                            <TableCell className="max-w-64 text-sm text-muted-foreground">{details.filter(Boolean).join(' · ') || '-'}</TableCell>
+                            <TableCell>
+                              <span
+                                className={cn(
+                                  'rounded-full border px-2 py-0.5 text-xs font-medium',
+                                  payment.status === 'approved'
+                                    ? 'border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300'
+                                    : 'border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-900 dark:text-amber-300'
+                                )}
+                              >
+                                {payment.status === 'approved' ? 'Paid' : 'Awaiting approval'}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right">{formatTableAmount(payment.amount, currency)}</TableCell>
+                          </TableRow>
+                        )
+                      })}
+                      {periodSupplierPayments.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                            No supplier payments in this period.
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
+                    </TableBody>
+                    {approvedSupplierPayments.length > 0 ? (
+                      <TableFooter>
+                        <TableRow className="font-semibold">
+                          <TableCell colSpan={5}>Total paid</TableCell>
+                          <TableCell className="text-right">{formatTableAmount(supplierPaymentTotal, currency)}</TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    ) : null}
                   </Table>
                 </div>
               </CardContent>
@@ -665,7 +1040,7 @@ export default function FinancePage() {
                       <TableHead>Invoices</TableHead>
                       <TableHead>Revenue</TableHead>
                       <TableHead>Cash</TableHead>
-                      <TableHead>Due</TableHead>
+                      <TableHead>Credit</TableHead>
                       <TableHead>COGS</TableHead>
                       <TableHead>Purchases</TableHead>
                       <TableHead>Profit/Loss</TableHead>

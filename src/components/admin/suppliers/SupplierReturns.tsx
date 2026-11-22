@@ -3,6 +3,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react'
 
+import { RefChip } from '@/components/admin/replacement/ComplaintReplacementDialog'
+import { CourierNameInput } from '@/components/admin/master-data/CourierNameInput'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { useERP } from '@/lib/erp/provider'
 import type { SupplierReturnDirection, SupplierReturnRecord } from '@/lib/erp/types'
+import { damageProductRef } from '@/lib/erp/replacementLinks'
 import { computeSupplierReturns, dayKey, formatDate, partyCode, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 
@@ -51,25 +54,38 @@ export function SupplierReturnEntryDialog({
   onOpenChange,
   supplierId,
   initialDirection = 'sent',
+  initialValues,
+  damageProductId,
+  onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   supplierId?: string
   initialDirection?: SupplierReturnDirection
+  /** Prefills the form, e.g. from a damage report. The supplier stays changeable when `supplierId` is not set. */
+  initialValues?: { supplierId?: string; productName?: string; quantity?: number; serialNumber?: string; problem?: string; note?: string; courierName?: string }
+  /** Links the line to this damage report. */
+  damageProductId?: string
+  onSaved?: () => void
 }) {
   const { data, saveSupplierReturn } = useERP()
   const suppliers = useMemo(() => toArray(data?.suppliers).sort((left, right) => left.name.localeCompare(right.name)), [data?.suppliers])
   const products = useMemo(() => toArray(data?.products), [data?.products])
-  const [selectedSupplierId, setSelectedSupplierId] = useState(supplierId ?? '')
+  const [selectedSupplierId, setSelectedSupplierId] = useState(supplierId ?? initialValues?.supplierId ?? '')
   const [direction, setDirection] = useState<SupplierReturnDirection>(initialDirection)
-  const [productName, setProductName] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [productName, setProductName] = useState(initialValues?.productName ?? '')
+  const [quantity, setQuantity] = useState(String(initialValues?.quantity ?? 1))
   const [date, setDate] = useState(() => dayKey())
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(initialValues?.note ?? '')
+  const [serialNumber, setSerialNumber] = useState(initialValues?.serialNumber ?? '')
+  const [courierName, setCourierName] = useState(initialValues?.courierName ?? '')
+  const [problem, setProblem] = useState(initialValues?.problem ?? '')
+  const [solution, setSolution] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
   const activeSupplierId = supplierId ?? selectedSupplierId
+  const linkedDamage = damageProductId ? data?.damageProducts[damageProductId] : undefined
   const supplier = data?.suppliers[activeSupplierId]
   // This supplier's own products come first in the suggestions.
   const productOptions = useMemo(() => {
@@ -92,7 +108,13 @@ export function SupplierReturnEntryDialog({
         quantity: Number(quantity),
         date,
         note,
+        serialNumber,
+        courierName,
+        problem,
+        solution,
+        damageProductId,
       })
+      onSaved?.()
       onOpenChange(false)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save the entry.')
@@ -111,6 +133,16 @@ export function SupplierReturnEntryDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {linkedDamage ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-500/10 p-3 text-sm dark:border-amber-900">
+              <p className="flex flex-wrap items-center gap-2 font-medium">
+                Linked damage report <RefChip value={damageProductRef(linkedDamage.id)} />
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {linkedDamage.quantity} × {linkedDamage.productName} · {linkedDamage.zone} zone · reported {formatDate(linkedDamage.reportedDate)}
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-2">
             <p className="text-sm font-medium">Supplier</p>
             {supplierId ? (
@@ -161,11 +193,42 @@ export function SupplierReturnEntryDialog({
               <DateInput value={date} onChange={setDate} required />
             </div>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Serial No. <span className="font-normal text-muted-foreground">(optional)</span>
+              </p>
+              <Input value={serialNumber} onChange={(event) => setSerialNumber(event.target.value)} placeholder="One or more, comma separated" />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Courier <span className="font-normal text-muted-foreground">(optional)</span>
+              </p>
+              <CourierNameInput value={courierName} onChange={setCourierName} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Problem <span className="font-normal text-muted-foreground">(optional)</span>
+            </p>
+            <Textarea value={problem} onChange={(event) => setProblem(event.target.value)} rows={2} placeholder="What was wrong with the faulty pieces" />
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Solution provided <span className="font-normal text-muted-foreground">(optional)</span>
+            </p>
+            <Textarea
+              value={solution}
+              onChange={(event) => setSolution(event.target.value)}
+              rows={2}
+              placeholder={direction === 'received' ? 'Replaced with new, repaired, credit given...' : 'What the supplier agreed to do'}
+            />
+          </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">
               Note <span className="font-normal text-muted-foreground">(optional)</span>
             </p>
-            <Textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} placeholder="Problem, challan no, courier..." />
+            <Textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} placeholder="Challan no, anything else..." />
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex justify-end gap-3">

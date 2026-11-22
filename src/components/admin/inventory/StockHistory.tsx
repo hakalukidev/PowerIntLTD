@@ -7,7 +7,7 @@ import { todayInput } from '@/components/admin/approvals/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { DateInput } from '@/components/ui/date-input'
+import { DateRangeInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useERP } from '@/lib/erp/provider'
@@ -198,11 +198,8 @@ export function StockHistory({ productId, warehouseId, className }: { productId?
             </SelectContent>
           </Select>
         </Field>
-        <Field label="From">
-          <DateInput value={filter.from} onChange={(value) => change({ from: value })} max={filter.to || undefined} />
-        </Field>
-        <Field label="To">
-          <DateInput value={filter.to} onChange={(value) => change({ to: value })} min={filter.from || undefined} />
+        <Field label="Date range">
+          <DateRangeInput from={filter.from} to={filter.to} onChange={(from, to) => change({ from, to })} />
         </Field>
       </div>
 

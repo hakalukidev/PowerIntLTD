@@ -55,7 +55,7 @@ const RECORD_FIELDS: Array<[string, string]> = [
   ['district', 'District'],
   ['thana', 'Sub-zone'],
   ['creditLimit', 'Credit limit'],
-  ['due', 'Due'],
+  ['due', 'Credit'],
   ['nid', 'NID'],
   ['tradeLicenseNo', 'Trade license'],
   ['supplierType', 'Type'],

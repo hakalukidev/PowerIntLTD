@@ -198,7 +198,7 @@ export function SupplierProductAccount({ supplierId }: { supplierId: string }) {
               {unpaidOpeningDue > 0 ? (
                 <TableRow>
                   <TableCell />
-                  <TableCell className="font-medium">Opening due</TableCell>
+                  <TableCell className="font-medium">Opening credit</TableCell>
                   <TableCell className="text-xs text-muted-foreground">Owed before purchases were recorded here</TableCell>
                   <TableCell />
                   <TableCell />
@@ -226,7 +226,7 @@ export function SupplierProductAccount({ supplierId }: { supplierId: string }) {
         <p className="text-sm text-muted-foreground">No products yet. Add one, or record a purchase from this supplier.</p>
       )}
       <p className="text-xs text-muted-foreground">
-        Purchase price is the average per piece (purchase total ÷ quantity). Payable: payments clear the opening due first, then purchases oldest first.
+        Purchase price is the average per piece (purchase total ÷ quantity). Payable: payments clear the opening credit first, then purchases oldest first.
       </p>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       {editing ? (

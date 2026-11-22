@@ -19,7 +19,7 @@ export default function NotificationsPage() {
           description: 'Each alert type should define both channel and recipient behavior.',
           items: [
             { title: 'Low stock alerts', description: 'Notify manager and admin when stock crosses the threshold.', status: 'Scaffolded' },
-            { title: 'Due payment alerts', description: 'Escalate overdue balances to admin or finance roles.', status: 'Scaffolded' },
+            { title: 'Credit payment alerts', description: 'Escalate overdue credit balances to admin or finance roles.', status: 'Scaffolded' },
             { title: 'Warranty expiry warnings', description: 'Warn before warranty windows close out.', status: 'Planned' },
           ],
         },

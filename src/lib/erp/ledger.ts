@@ -1,4 +1,4 @@
-import { complaintRef, lineItems, lineReplacementId, replacementRef, returnRef } from './replacementLinks'
+import { complaintRef, lineItems, lineReplacementId, replacementRef, returnRef, supplierReturnRef } from './replacementLinks'
 import { computeMonthlyPay, currentMonthKey, formatMonthLabel, payrollSchedule, supplierPaymentMethodLabel } from './utils'
 import type {
   CreditLedgerEntryRecord,
@@ -10,6 +10,7 @@ import type {
   ReplacementRecord,
   ReplacementReturnRecord,
   SupplierPaymentRecord,
+  SupplierReturnRecord,
 } from './types'
 
 /**
@@ -192,7 +193,7 @@ export function buildSupplierLedger(
       id: `${supplierId}-opening`,
       billNumber: '',
       date: opening.date,
-      particulars: 'Opening due',
+      particulars: 'Opening credit',
       qty: null,
       unitPrice: null,
       debit: 0,
@@ -364,6 +365,8 @@ export function buildEmployeeLedger(
 export type ReplacementSheetRow = {
   id: string
   type: 'replacement' | 'return'
+  /** The replacement or return record this line comes from. */
+  recordId: string
   date: string
   courierName: string
   customerId: string
@@ -399,6 +402,7 @@ export function buildReplacementSheet(replacements: ReplacementRecord[], returns
         lineItems(record).map((line, index) => ({
           id: `${record.id}#${index}`,
           type: 'replacement' as const,
+          recordId: record.id,
           date: record.reviewedAt || record.createdAt,
           courierName: record.courierName ?? '',
           customerId: record.customerId,
@@ -418,6 +422,7 @@ export function buildReplacementSheet(replacements: ReplacementRecord[], returns
         lineItems(record).map((line, index) => ({
           id: `${record.id}#${index}`,
           type: 'return' as const,
+          recordId: record.id,
           date: record.date || record.createdAt,
           courierName: record.courierName ?? '',
           customerId: record.customerId,
@@ -442,4 +447,69 @@ export function buildReplacementSheet(replacements: ReplacementRecord[], returns
     outstanding.set(line.customerId, nowReturnable)
     return { ...line, totalReturnable, returned, nowReturnable }
   })
+}
+
+export type SupplierReplacementSheetRow = {
+  id: string
+  type: 'sent' | 'received'
+  date: string
+  courierName: string
+  supplierId: string
+  supplierName: string
+  productId: string
+  productName: string
+  qty: number
+  problem: string
+  solution: string
+  note: string
+  serialNumber: string
+  /** Damage report this line came from, if any. */
+  damageProductId: string
+  /** This line's own reference (SR-… or SP-…). */
+  ref: string
+  /** Pieces the supplier had to replace, counting this line. */
+  totalDue: number
+  /** Replacement pieces received on this line. */
+  received: number
+  /** Still to be replaced by the supplier after this line. */
+  nowDue: number
+  createdByName: string
+}
+
+/**
+ * The suppliers' replacement sheet, built like the dealers' one but only from the supplier return sheet:
+ * faulty pieces sent to a supplier add to what they must replace, replacements received take it off.
+ */
+export function buildSupplierReplacementSheet(entries: SupplierReturnRecord[]): SupplierReplacementSheetRow[] {
+  const outstanding = new Map<string, number>()
+  return [...entries]
+    .sort((left, right) => left.date.localeCompare(right.date) || left.createdAt.localeCompare(right.createdAt))
+    .map((entry) => {
+      const before = outstanding.get(entry.supplierId) ?? 0
+      const totalDue = entry.direction === 'sent' ? before + entry.quantity : before
+      const received = entry.direction === 'received' ? entry.quantity : 0
+      const nowDue = Math.max(totalDue - received, 0)
+      outstanding.set(entry.supplierId, nowDue)
+      return {
+        id: entry.id,
+        type: entry.direction,
+        date: entry.date || entry.createdAt,
+        courierName: entry.courierName ?? '',
+        supplierId: entry.supplierId,
+        supplierName: entry.supplierName,
+        productId: entry.productId,
+        productName: entry.productName,
+        qty: entry.quantity,
+        problem: entry.problem ?? '',
+        solution: entry.solution ?? '',
+        note: entry.note ?? '',
+        serialNumber: entry.serialNumber ?? '',
+        damageProductId: entry.damageProductId ?? '',
+        ref: supplierReturnRef(entry.id, entry.direction),
+        totalDue,
+        received,
+        nowDue,
+        createdByName: entry.createdByName,
+      }
+    })
 }

@@ -3,37 +3,24 @@
 import { useMemo, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { useERP } from '@/lib/erp/provider'
+import { courierNameOptions, DEFAULT_COURIER_COMPANIES } from '@/lib/erp/masterData'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-/** Courier services offered as suggestions on the replacement and return forms. */
-export const COURIER_SUGGESTIONS = [
-  'Sundarban Courier Service',
-  'SA Paribahan',
-  'Janani Express',
-  'Korotoa Courier Service',
-  'Continental Courier Service',
-  'Raj Courier Service',
-  'Steadfast Courier',
-  'Pathao Courier',
-  'RedX',
-]
+/** @deprecated Use the managed list (`getCourierCompanies`) instead. */
+export const COURIER_SUGGESTIONS = DEFAULT_COURIER_COMPANIES
 
 const NONE = '__none__'
 const OTHER = '__other__'
 
 /**
- * Pick a courier from the suggestions, or choose "Other" and type any name.
+ * Pick a courier from the managed courier companies, or choose "Other" and type any name.
  * Names already used on earlier forms are offered too, so a custom courier only needs typing once.
  */
 export function CourierInput({ value, onChange, used = [] }: { value: string; onChange: (value: string) => void; used?: string[] }) {
-  const options = useMemo(() => {
-    const names = [...COURIER_SUGGESTIONS]
-    used.forEach((name) => {
-      const trimmed = name?.trim()
-      if (trimmed && !names.some((item) => item.toLowerCase() === trimmed.toLowerCase())) names.push(trimmed)
-    })
-    return names
-  }, [used])
+  const { data } = useERP()
+  // The courier companies managed in Central Management, then names used on earlier forms.
+  const options = useMemo(() => courierNameOptions(data?.settings, used), [data?.settings, used])
 
   const known = options.includes(value)
   const [typing, setTyping] = useState(() => Boolean(value) && !known)

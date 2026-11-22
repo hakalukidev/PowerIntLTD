@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Link2, PackageOpen, Undo2 } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { CourierImagesCell } from '@/components/admin/replacement/CourierImagesCell'
 import { CourierInput } from '@/components/admin/replacement/CourierInput'
 import {
   PreReplacementBadge,
@@ -485,6 +486,7 @@ export default function ReplacementReturnPage() {
                     <TableHead>Products</TableHead>
                     <TableHead>Replacement</TableHead>
                     <TableHead>Courier</TableHead>
+                    <TableHead>Courier image</TableHead>
                     <TableHead>Note</TableHead>
                     <TableHead>Submitted by</TableHead>
                     <TableHead>Status</TableHead>
@@ -539,6 +541,9 @@ export default function ReplacementReturnPage() {
                           )}
                         </TableCell>
                         <TableCell>{item.courierName || '—'}</TableCell>
+                        <TableCell>
+                          <CourierImagesCell item={item} canEdit={canCreate || isAdmin} />
+                        </TableCell>
                         <TableCell className="max-w-56 truncate" title={item.note}>
                           {item.note || '—'}
                         </TableCell>

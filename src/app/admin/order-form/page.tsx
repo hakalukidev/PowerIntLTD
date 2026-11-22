@@ -233,7 +233,7 @@ export default function OrderFormPage() {
     if (!deliveryDate) return setFeedback({ tone: 'error', text: 'Set the delivery date.' })
     if (!courierName) return setFeedback({ tone: 'error', text: 'Choose a courier.' })
     if (discountInput > total) return setFeedback({ tone: 'error', text: 'The discount cannot be more than the total.' })
-    if (!paidFollowsPayable && paidInput > payable) return setFeedback({ tone: 'error', text: 'Paid now cannot be more than the payable amount.' })
+    if (!paidFollowsPayable && paidInput > payable) return setFeedback({ tone: 'error', text: 'Debit now cannot be more than the payable amount.' })
     if (submitBlocked) return setFeedback({ tone: 'error', text: 'This order is over the dealer’s credit limit. Over-limit orders are blocked.' })
 
     setIsSaving(true)
@@ -538,7 +538,7 @@ export default function OrderFormPage() {
                 <span className="space-y-1.5">
                   <CardTitle>Payment</CardTitle>
                   <CardDescription>
-                    {paymentOn ? 'Record what is paid now, any discount, and who collects the due.' : 'Unticked: nothing is paid now and the full amount goes to due.'}
+                    {paymentOn ? 'Record the debit now, any discount, and who collects the credit.' : 'Unticked: no debit now and the full amount goes to credit.'}
                   </CardDescription>
                 </span>
               </label>
@@ -546,11 +546,11 @@ export default function OrderFormPage() {
             {paymentOn ? (
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Paid now ({data?.settings.currency ?? 'BDT'})</p>
+                  <p className="text-sm font-medium">Debit now ({data?.settings.currency ?? 'BDT'})</p>
                   <Input
                     type="number"
                     min={0}
-                    aria-label="Paid now"
+                    aria-label="Debit now"
                     value={paidFollowsPayable ? String(payable) : paid}
                     onChange={(event) => {
                       setPaidFollowsPayable(false)
@@ -567,9 +567,9 @@ export default function OrderFormPage() {
                   <DateInput value={effectivePaymentDueDate} min={orderDate} onChange={(value) => setPaymentDueDate(value)} />
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Who collects the due</p>
+                  <p className="text-sm font-medium">Who collects the credit</p>
                   <Select value={dueReference || 'owner'} onValueChange={(value) => setDueReference(value as OrderRecord['dueReference'])}>
-                    <SelectTrigger aria-label="Who collects the due">
+                    <SelectTrigger aria-label="Who collects the credit">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -591,7 +591,7 @@ export default function OrderFormPage() {
                   {[
                     { label: 'Total', value: total },
                     { label: 'Payable', value: payable },
-                    { label: 'Due', value: orderDue },
+                    { label: 'Credit', value: orderDue },
                   ].map((item) => (
                     <div key={item.label} className="space-y-2">
                       <p className="text-sm font-medium">{item.label}</p>
@@ -655,7 +655,7 @@ export default function OrderFormPage() {
                       <dd className="tabular-nums">{creditLimit > 0 ? formatCurrency(creditLimit) : 'No limit'}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Current due</dt>
+                      <dt className="text-muted-foreground">Current credit</dt>
                       <dd className="tabular-nums">{formatDealerBalance(currentDue)}</dd>
                     </div>
                     <div className="flex justify-between gap-2 border-t border-border pt-1.5 font-semibold">
@@ -721,11 +721,11 @@ export default function OrderFormPage() {
                 </>
               ) : null}
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Paid now</span>
+                <span className="text-muted-foreground">Debit now</span>
                 <span className="tabular-nums">{formatCurrency(paidAmount)}</span>
               </div>
               <div className="flex justify-between gap-2 border-t border-border pt-1.5 font-semibold">
-                <span>Added to due</span>
+                <span>Added to credit</span>
                 <span className="tabular-nums">{formatCurrency(orderDue)}</span>
               </div>
             </CardContent>

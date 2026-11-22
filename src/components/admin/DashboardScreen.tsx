@@ -58,6 +58,7 @@ import {
   countedOrders,
   toArray,
 } from '@/lib/erp/utils'
+import { TableZoomArea } from '@/components/ui/table'
 
 const PAYMENT_STATUS_COLORS: Record<string, string> = {
   paid: 'hsl(var(--chart-2))',
@@ -258,11 +259,13 @@ export function DashboardScreen() {
                 <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Quantity sold</p><p className="mt-1 text-xl font-semibold">{productSalesQuantity}</p></div>
                 <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Sales amount</p><p className="mt-1 text-xl font-semibold">{formatCurrency(productSalesAmount, data?.settings.currency)}</p></div>
               </div>
-              <div className="max-h-72 overflow-auto rounded-xl border border-border/70">
+              <div className="overflow-hidden rounded-xl border border-border/70">
+                <TableZoomArea className="max-h-72 overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-muted"><tr><th className="p-3 text-left">Date</th><th className="p-3 text-left">Product</th><th className="p-3 text-left">Customer</th><th className="p-3 text-right">Qty</th><th className="p-3 text-right">Amount</th></tr></thead>
                   <tbody>{productSales.map((row) => <tr key={row.key} className="border-t border-border/70"><td className="p-3">{formatDate(row.date)}</td><td className="p-3 font-medium">{row.productName}<span className="block text-xs font-normal text-muted-foreground">{row.billNumber}</span></td><td className="p-3">{row.customerName}</td><td className="p-3 text-right">{row.quantity}</td><td className="p-3 text-right">{formatCurrency(row.amount, data?.settings.currency)}</td></tr>)}</tbody>
                 </table>
+                </TableZoomArea>
                 {!productSales.length ? <p className="p-6 text-center text-sm text-muted-foreground">No matching sales found.</p> : null}
               </div>
             </CardContent>

@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateRangeInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useERP } from '@/lib/erp/provider'
@@ -174,7 +174,7 @@ export default function SupplierCrmPage() {
             ['Pieces taken', pcs(metrics.purchaseQuantity), 'Products received from suppliers'],
             ['Pieces paid off', pcs(metrics.paidQuantity), 'Covered by approved payments'],
             ['Total paid', formatCurrency(metrics.paid, currency), 'Approved supplier payments'],
-            ['Current due', formatCurrency(metrics.payable, currency), 'Opening due + purchases - approved payments'],
+            ['Current credit', formatCurrency(metrics.payable, currency), 'Opening credit + purchases - approved payments'],
             ['Pieces still unpaid', pcs(metrics.unpaidQuantity), 'Pieces taken - pieces paid off'],
             ['Suppliers', metrics.total.toLocaleString('en-BD'), 'Supplier profiles'],
             ['Complete profiles', `${metrics.complete} / ${metrics.total}`, 'Bank details and all documents'],
@@ -199,7 +199,7 @@ export default function SupplierCrmPage() {
           <CardHeader className="gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <CardTitle>Supplier data table</CardTitle>
-              <CardDescription>Search by name, phone, company, NID, trade license, or location. Click a row for the purchase, paid, and due account.</CardDescription>
+              <CardDescription>Search by name, phone, company, NID, trade license, or location. Click a row for the purchase, paid, and credit account.</CardDescription>
             </div>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(220px,1fr)_auto]">
               <div className={cn('relative col-span-2 xl:col-span-1', !canCreate && 'xl:col-span-2')}>
@@ -240,12 +240,15 @@ export default function SupplierCrmPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">Supply from</p>
-                <DateInput value={dateFrom} onChange={(value) => setDateFrom(value)} />
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">Supply to</p>
-                <DateInput value={dateTo} onChange={(value) => setDateTo(value)} />
+                <p className="text-xs font-medium text-muted-foreground">Supply period</p>
+                <DateRangeInput
+                  from={dateFrom}
+                  to={dateTo}
+                  onChange={(start, end) => {
+                    setDateFrom(start)
+                    setDateTo(end)
+                  }}
+                />
               </div>
             </div>
 
@@ -258,7 +261,7 @@ export default function SupplierCrmPage() {
                     <TableHead>Bank</TableHead>
                     <TableHead>Documents</TableHead>
                     <TableHead>Purchase</TableHead>
-                    <TableHead>Paid</TableHead>
+                    <TableHead>Debit</TableHead>
                     <TableHead>Payable</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -353,7 +356,7 @@ export default function SupplierCrmPage() {
                             {formatTableAmount(Math.abs(payable), currency)}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {payable < 0 ? 'Paid in advance' : payable === 0 ? 'Settled' : 'Due'}
+                            {payable < 0 ? 'Paid in advance' : payable === 0 ? 'Settled' : 'Credit'}
                             {unpaidQuantity > 0 ? ` · ${pcs(unpaidQuantity)} unpaid` : ''}
                             {pendingPayment > 0 ? ` · ${formatTableAmount(pendingPayment, currency)} pending` : ''}
                           </p>

@@ -68,7 +68,7 @@ export function QuickCreateCustomerDialog({
         <DialogHeader>
           <DialogTitle>Create new customer</DialogTitle>
           <DialogDescription>
-            Just the essentials — you can add due balance or service notes later from the customer list.
+            Just the essentials — you can add credit balance or service notes later from the customer list.
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={handleSubmit}>

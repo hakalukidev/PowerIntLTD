@@ -29,7 +29,7 @@ export default function PortalHomePage() {
       strong: true,
     },
     { label: isDealer ? 'Total purchase' : 'Total supplied', value: money(ledger.totals.credit), hint: 'Credit on your sheet' },
-    { label: isDealer ? 'Total paid' : 'Total received', value: money(ledger.totals.debit), hint: 'Debit on your sheet' },
+    { label: isDealer ? 'Total debit' : 'Total received', value: money(ledger.totals.debit), hint: 'Debit on your sheet' },
     ...(isDealer && party.creditLimit > 0 ? [{ label: 'Credit limit', value: money(party.creditLimit), hint: 'Most you may owe' }] : []),
   ]
 

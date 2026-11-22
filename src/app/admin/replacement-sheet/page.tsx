@@ -5,12 +5,13 @@ import { Printer } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
 import { PreReplacementBadge, RefChip } from '@/components/admin/replacement/ComplaintReplacementDialog'
+import { ReplacementSheetDetailsDialog } from '@/components/admin/replacement/ReplacementSheetDetailsDialog'
 import { brandedDocument, openPrintWindow } from '@/components/admin/credit-sheet/printSheet'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { buildReplacementSheet } from '@/lib/erp/ledger'
+import { buildReplacementSheet, type ReplacementSheetRow } from '@/lib/erp/ledger'
 import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { escapeHtml, formatDate, partyCode, toArray } from '@/lib/erp/utils'
@@ -22,6 +23,7 @@ export default function ReplacementSheetPage() {
   const { customers } = useZoneAccess()
   const [customerId, setCustomerId] = useState(ALL)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [selectedRow, setSelectedRow] = useState<ReplacementSheetRow | null>(null)
 
   const sheet = useMemo(
     () => buildReplacementSheet(toArray(data?.replacements), toArray(data?.replacementReturns)),
@@ -97,14 +99,14 @@ export default function ReplacementSheetPage() {
   }
 
   return (
-    <AdminShell active="Replacement Sheet">
+    <AdminShell active="Dealers Replacement Sheet">
       <div className="space-y-6">
         <Card>
           <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
             <div>
-              <CardTitle>Replacement sheet</CardTitle>
+              <CardTitle>Dealers replacement sheet</CardTitle>
               <CardDescription>
-                Every approved replacement and return. A replacement adds the faulty pieces the dealer must send back; a return takes them off.
+                Every approved replacement and return. A replacement adds the faulty pieces the dealer must send back; a return takes them off. Click a row to see its full details.
               </CardDescription>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -121,7 +123,7 @@ export default function ReplacementSheetPage() {
             {feedback ? <p className="text-sm text-destructive">{feedback}</p> : null}
             <div className="grid grid-cols-3 gap-3">
               {[
-                ['Replaced', totals.replaced],
+                ['Received', totals.replaced],
                 ['Returned', totals.returned],
                 ['Still returnable', totals.outstanding],
               ].map(([label, value]) => (
@@ -149,7 +151,19 @@ export default function ReplacementSheetPage() {
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
-                    <TableRow key={row.id}>
+                    <TableRow
+                      key={row.id}
+                      role="button"
+                      tabIndex={0}
+                      className="cursor-pointer hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                      onClick={() => setSelectedRow(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSelectedRow(row)
+                        }
+                      }}
+                    >
                       <TableCell className="whitespace-nowrap">{formatDate(row.date)}</TableCell>
                       <TableCell className="whitespace-nowrap">
                         <RefChip value={row.ref} />
@@ -199,6 +213,7 @@ export default function ReplacementSheetPage() {
           </CardContent>
         </Card>
       </div>
+      <ReplacementSheetDetailsDialog row={selectedRow} data={data} onOpenChange={(open) => (open ? null : setSelectedRow(null))} />
     </AdminShell>
   )
 }

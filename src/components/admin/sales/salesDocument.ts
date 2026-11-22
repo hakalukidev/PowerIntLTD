@@ -140,7 +140,7 @@ export function buildSalesDocumentHtml(
             <h2>Prepared By</h2>
             <p><strong>${escapeHtml(document.salesPersonName)}</strong></p>
             <p class="sale-type">Sale type: <strong>${SALE_TYPE_LABELS[saleTypeOf(document)]}</strong></p>
-            <p>Payment status: ${cancelled ? (document.paid > 0 ? 'Cancelled, paid amount held as advance' : 'Cancelled, nothing due') : document.due > 0 ? 'Due' : 'Paid'}</p>
+            <p>Payment status: ${cancelled ? (document.paid > 0 ? 'Cancelled, debit amount held as advance' : 'Cancelled, no credit') : document.due > 0 ? 'Credit' : 'Paid'}</p>
           </div>
         </div>
 
@@ -161,13 +161,13 @@ export function buildSalesDocumentHtml(
           <div><span>Total amount</span><strong>${formatCurrency(document.subtotal ?? document.total, currency)}</strong></div>
           <div><span>Discount</span><strong>${formatCurrency(document.discount ?? 0, currency)}</strong></div>
           <div><span>Payable amount</span><strong>${formatCurrency(document.total, currency)}</strong></div>
-          <div><span>Paid</span><strong>${formatCurrency(document.paid, currency)}</strong></div>
-          <div class="grand"><span>Due amount</span><strong>${cancelled ? 'Cancelled' : formatCurrency(document.due, currency)}</strong></div>
+          <div><span>Debit</span><strong>${formatCurrency(document.paid, currency)}</strong></div>
+          <div class="grand"><span>Credit amount</span><strong>${cancelled ? 'Cancelled' : formatCurrency(document.due, currency)}</strong></div>
           ${
             // The dealer's due at approval no longer holds once the bill is off their sheet.
             document.totalDueAfter !== undefined && !cancelled
-              ? `<div><span>Previous due</span><strong>${formatDealerBalance(document.previousDue ?? 0, currency)}</strong></div>
-          <div class="grand"><span>Total due</span><strong>${formatDealerBalance(document.totalDueAfter, currency)}</strong></div>`
+              ? `<div><span>Previous credit</span><strong>${formatDealerBalance(document.previousDue ?? 0, currency)}</strong></div>
+          <div class="grand"><span>Total credit</span><strong>${formatDealerBalance(document.totalDueAfter, currency)}</strong></div>`
               : ''
           }
         </div>

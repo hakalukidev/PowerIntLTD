@@ -40,6 +40,7 @@ import {
   Undo2,
   Send,
   ShieldCheck,
+  Database,
   Store,
   Tags,
   ShoppingCart,
@@ -68,6 +69,7 @@ import {
 } from '@/components/ui/sheet'
 import { ChangePasswordDialog } from '@/components/auth/ChangePasswordDialog'
 import { LoginScreen } from '@/components/auth/LoginScreen'
+import { isFeatureEnabled, type FeatureKey } from '@/lib/erp/features'
 import { useERP } from '@/lib/erp/provider'
 import { dueCommitmentReminders, localToday } from '@/lib/erp/commitmentReminders'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
@@ -81,6 +83,8 @@ type NavigationItem = {
   icon: typeof LayoutDashboard
   /** Empty: every signed-in user sees it. */
   permission: string
+  /** Hidden everywhere while this feature is turned off in `lib/erp/features`. */
+  feature?: FeatureKey
 }
 
 type NavigationGroup = {
@@ -88,7 +92,7 @@ type NavigationGroup = {
   items: NavigationItem[]
 }
 
-const navigationGroups: NavigationGroup[] = [
+const allNavigationGroups: NavigationGroup[] = [
   {
     // Shown first so users find their forms right after signing in.
     title: 'Forms',
@@ -156,7 +160,7 @@ const navigationGroups: NavigationGroup[] = [
       },
       {
         label: 'Sales & Billing',
-        description: 'POS, invoices, returns, and due tracking',
+        description: 'POS, invoices, returns, and credit tracking',
         href: '/admin/sales',
         icon: ShoppingCart,
         permission: 'sales.view',
@@ -239,11 +243,18 @@ const navigationGroups: NavigationGroup[] = [
         permission: 'customers.view',
       },
       {
-        label: 'Replacement Sheet',
+        label: 'Dealers Replacement Sheet',
         description: 'Replaced, returned and still-returnable pieces per dealer',
         href: '/admin/replacement-sheet',
         icon: ClipboardList,
         permission: 'customers.view',
+      },
+      {
+        label: 'Suppliers Replacement Sheet',
+        description: 'Faulty products sent to suppliers, replacements received and still due per supplier',
+        href: '/admin/supplier-replacement-sheet',
+        icon: ClipboardList,
+        permission: 'suppliers.view',
       },
       {
         label: 'Battery Check Report',
@@ -258,6 +269,7 @@ const navigationGroups: NavigationGroup[] = [
         href: '/admin/seller',
         icon: Handshake,
         permission: 'sellers.view',
+        feature: 'sellerList',
       },
       {
         label: 'Courier Update',
@@ -386,9 +398,21 @@ const navigationGroups: NavigationGroup[] = [
         icon: ShieldCheck,
         permission: 'users.view',
       },
+      {
+        label: 'Central Management',
+        description: 'Products, courier companies, statuses, zones and sub-zones in one place',
+        href: '/admin/master-data',
+        icon: Database,
+        permission: 'users.view',
+      },
     ],
   },
 ] as const
+
+/** The sidebar as shown: sections switched off in `lib/erp/features` are left out. */
+const navigationGroups: NavigationGroup[] = allNavigationGroups
+  .map((group) => ({ ...group, items: group.items.filter((item) => !item.feature || isFeatureEnabled(item.feature)) }))
+  .filter((group) => group.items.length > 0)
 
 /**
  * Every module gets its own colour so staff on phones can find it at a glance.
@@ -434,6 +458,7 @@ const TONE_BY_HREF: Record<string, Tone> = {
   '/admin/replacement': 'amber',
   '/admin/replacement-return': 'orange',
   '/admin/replacement-sheet': 'violet',
+  '/admin/supplier-replacement-sheet': 'indigo',
   '/admin/battery-report': 'lime',
   '/admin/seller': 'teal',
   '/admin/courier': 'orange',
@@ -452,6 +477,7 @@ const TONE_BY_HREF: Record<string, Tone> = {
   '/admin/sales-target': 'rose',
   '/admin/salary': 'amber',
   '/admin/users': 'fuchsia',
+  '/admin/master-data': 'violet',
 }
 
 function toneOf(href: string) {
@@ -994,7 +1020,8 @@ export function AdminShell({ active, children }: AdminShellProps) {
     })
   }
 
-  const allNavigationItems = navigationGroups.flatMap((group) => group.items)
+  // Looked up in every section, including switched-off ones, so a disabled page still gets its own title.
+  const allNavigationItems = allNavigationGroups.flatMap((group) => group.items)
 
   const currentPage = useMemo(
     () => allNavigationItems.find((item) => item.label === active) ?? allNavigationItems[0],

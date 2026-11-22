@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { DateInput } from '@/components/ui/date-input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { isFeatureEnabled } from '@/lib/erp/features'
 import { useERP } from '@/lib/erp/provider'
 import type { SellerInput, SellerRecord, SellerTransactionInput } from '@/lib/erp/types'
 import { exportPdf, exportXlsx, formatCurrency, formatDate, formatTableAmount, toArray } from '@/lib/erp/utils'
@@ -64,7 +65,7 @@ function formFromSeller(seller: SellerRecord): SellerFormState {
   }
 }
 
-export default function SellerListPage() {
+function SellerListPageContent() {
   const { data, saveSeller, deleteSeller, recordSellerTransaction, deleteSellerTransaction } = useERP()
   const currency = data?.settings.currency
   const sellers = useMemo(() => toArray(data?.sellers), [data?.sellers])
@@ -625,4 +626,21 @@ export default function SellerListPage() {
       </Dialog>
     </AdminShell>
   )
+}
+
+/** Seller List is switched off for now (see `lib/erp/features`); its data and code are kept as they are. */
+export default function SellerListPage() {
+  if (!isFeatureEnabled('sellerList')) {
+    return (
+      <AdminShell active="Seller List">
+        <Card>
+          <CardHeader>
+            <CardTitle>Seller List is disabled</CardTitle>
+            <CardDescription>This section is not in use right now. Its records are kept safe and it can be turned back on at any time.</CardDescription>
+          </CardHeader>
+        </Card>
+      </AdminShell>
+    )
+  }
+  return <SellerListPageContent />
 }

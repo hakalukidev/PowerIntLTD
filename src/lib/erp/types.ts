@@ -718,6 +718,8 @@ export type SettingsRecord = {
   blockOverLimitOrders?: boolean
   /** Payment methods offered on the deposit form (UCB, IBBL, DBBL, Cash...), managed by admins. */
   depositMethods?: string[]
+  /** Courier companies offered on every courier field, managed in Central Management. Missing means the defaults. */
+  courierCompanies?: string[]
   /** Extra expense categories added by admins, on top of DEFAULT_EXPENSE_CATEGORIES. */
   expenseCategories?: string[]
   /** Users an admin allowed to take attendance, on top of roles that have `attendance.edit`. */
@@ -1211,6 +1213,8 @@ export type ReplacementRecord = {
   guaranteeDate: string
   serialNumber: string
   problem: string
+  /** What was done for the dealer / client to resolve the problem. */
+  solution?: string
   note: string
   /** How many pieces were replaced; older records are one piece. */
   quantity?: number
@@ -1236,6 +1240,7 @@ export type ReplacementInput = {
   customerId: string
   items: ProductLine[]
   problem: string
+  solution?: string
   note?: string
   courierName?: string
   complaintId?: string
@@ -1259,6 +1264,8 @@ export type ReplacementReturnRecord = {
   quantity?: number
   /** Courier the faulty pieces came back with. */
   courierName?: string
+  /** Courier receipt / parcel booking slip photos, added after final approval as proof of shipment. Keyed by id. */
+  courierImages?: Record<string, CourierImageRecord>
   status: DepositStatus
   submittedById: string
   submittedByName: string
@@ -1267,6 +1274,16 @@ export type ReplacementReturnRecord = {
   reviewedAt?: string
   createdAt: string
   updatedAt: string
+}
+
+/** A courier receipt or parcel booking slip photo kept on an approved replacement return. */
+export type CourierImageRecord = {
+  id: string
+  url: string
+  publicId: string
+  uploadedById: string
+  uploadedByName: string
+  uploadedAt: string
 }
 
 export type ReplacementReturnInput = {
@@ -1293,6 +1310,16 @@ export type SupplierReturnRecord = {
   quantity: number
   date: string
   note: string
+  /** Serial numbers of the pieces, when known. */
+  serialNumber?: string
+  /** Courier the pieces went out or came back with. */
+  courierName?: string
+  /** What was wrong with the faulty pieces. */
+  problem?: string
+  /** What the supplier did about it: replaced, repaired, credited... */
+  solution?: string
+  /** Damage report this line came from (Damage Products section). */
+  damageProductId?: string
   createdById: string
   createdByName: string
   createdAt: string
@@ -1307,6 +1334,11 @@ export type SupplierReturnInput = {
   quantity: number
   date: string
   note?: string
+  serialNumber?: string
+  courierName?: string
+  problem?: string
+  solution?: string
+  damageProductId?: string
 }
 
 /** What we agreed with a supplier for one product: when supply started, the promised supply value, and notes. */
@@ -1475,7 +1507,13 @@ export type DamageProductStatus ='pending' | 'sent-to-office' | 'received' | 're
 
 export type DamageProductRecord = {
   id: string
+  /** Inventory product the report is for; empty when the name was typed in. */
+  productId?: string
   productName: string
+  /** Supplier the damaged product came from, so it can go to the Suppliers Replacement Sheet. */
+  supplierId?: string
+  supplierName?: string
+  serialNumber?: string
   quantity: number
   zone: string
   reportedDate: string
@@ -1832,7 +1870,10 @@ export type CourierInput = {
 }
 
 export type DamageProductInput = {
+  productId?: string
   productName: string
+  supplierId?: string
+  serialNumber?: string
   quantity: number
   zone: string
   reportedDate?: string
@@ -2232,11 +2273,25 @@ export type BatteryVerdict = 'recharge_return' | 'repair' | 'replace' | 'not_cov
  * The bench report filled after a returned or complained battery is tested: who it came from,
  * its warranty standing, the readings, what is wrong, and the decision.
  */
+/**
+ * Where the checked battery came from. `dealer`: a dealer's returned or complained battery.
+ * `company`: a battery the supplying company (supplier) gave back as a return or replacement.
+ */
+export type BatterySource = 'dealer' | 'company'
+
 export type BatteryReportRecord = {
   id: string
   /** System-generated report number (`BCR-0001`). */
   reportNo: string
   checkDate: string
+  /** Missing on older reports, which all came from dealers. */
+  source?: BatterySource
+  /** The company (supplier) that supplied the product and sent this battery back. Set when `source` is `company`. */
+  supplierId?: string
+  supplierName?: string
+  /** The `received` line on the company's product return sheet this battery came in on. */
+  supplierReturnId?: string
+  /** Empty for a company battery that is not tied to a dealer. */
   customerId: string
   customerName: string
   endCustomerName: string
@@ -2273,7 +2328,7 @@ export type BatteryReportRecord = {
 
 export type BatteryReportInput = Omit<
   BatteryReportRecord,
-  'id' | 'reportNo' | 'customerName' | 'productName' | 'warrantyMonths' | 'checkedById' | 'checkedByName' | 'createdAt' | 'updatedAt'
+  'id' | 'reportNo' | 'customerName' | 'supplierName' | 'productName' | 'warrantyMonths' | 'checkedById' | 'checkedByName' | 'createdAt' | 'updatedAt'
 >
 
 /** A sub business the company runs, with its own books apart from the main trade. */

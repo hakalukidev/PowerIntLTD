@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     if (reason instanceof AuthorizationError) {
       return NextResponse.json({ error: reason.message }, { status: reason.status })
     }
-    const message = reason instanceof Error ? reason.message : 'Unable to recompute the due.'
+    const message = reason instanceof Error ? reason.message : 'Unable to recompute the credit.'
     return NextResponse.json({ error: message }, { status: 400 })
   }
 }

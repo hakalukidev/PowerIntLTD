@@ -18,6 +18,11 @@ function dateField(page: Page, label: string) {
   return page.locator('div.space-y-1', { has: page.getByText(label, { exact: true }) }).locator('input[placeholder="DD/MM/YYYY"]')
 }
 
+/** The date range box under a small label like "Date range". */
+function rangeField(page: Page, label: string) {
+  return page.locator('div.space-y-1', { has: page.getByText(label, { exact: true }) }).locator('input[data-date-range-input]')
+}
+
 /** The calendar is fully on screen, at least as wide as the box, and (unless the screen is too short) beside it. */
 async function expectCalendarOnScreen(page: Page, input: Locator, { mayCoverBox = false } = {}) {
   const box = (await input.boundingBox())!
@@ -37,42 +42,67 @@ async function expectCalendarOnScreen(page: Page, input: Locator, { mayCoverBox 
 }
 
 test.describe('Date input', () => {
-  test('TC-05.1 Sales from/to filters: DD/MM/YYYY, whole box opens the calendar, typing filters', async ({ page }, testInfo) => {
+  test('TC-05.1 Sales date range: one box, quick ranges, two-click range, typing filters', async ({ page }, testInfo) => {
     await loginAsAdmin(page)
     await navigate(page, '/admin/sales')
     await page.waitForLoadState('networkidle')
 
-    const from = dateField(page, 'From date')
-    const to = dateField(page, 'To date')
+    const range = rangeField(page, 'Date range')
     await expect(page.locator('input[type="date"]')).toHaveCount(0)
 
     // Click the left part of the box, far from the calendar icon.
-    await from.click({ position: { x: 12, y: 10 } })
+    await range.click({ position: { x: 12, y: 10 } })
     await expect(calendar(page)).toBeVisible()
-    const { box, popover } = await expectCalendarOnScreen(page, from)
+    const { box, popover } = await expectCalendarOnScreen(page, range)
     expect(Math.abs(popover.x - box.x)).toBeLessThanOrEqual(1)
     await screenshot(page, 'date-input-sales-calendar', testInfo)
 
+    // A quick range fills both ends in one click.
     await calendar(page).getByRole('button', { name: 'Today', exact: true }).click()
     await expect(calendar(page)).toBeHidden()
-    await expect(from).toHaveValue(ddmmyyyy(new Date()))
+    const today = ddmmyyyy(new Date())
+    await expect(range).toHaveValue(`${today} – ${today}`)
 
-    // A typed date far in the future leaves no matching sales.
-    await from.fill('01/01/2099')
-    await to.fill('31/12/2099')
+    // Start day, then end day, and the calendar closes.
+    await range.click()
+    const first = calendar(page).locator('td:not([data-outside]) button').first()
+    const last = calendar(page).locator('td:not([data-outside]) button').nth(9)
+    await first.click()
+    await expect(calendar(page).getByRole('button', { name: 'This day only' })).toBeVisible()
+    await last.click()
+    await expect(calendar(page)).toBeHidden()
+    await expect(range).toHaveValue(/^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/)
+
+    // A typed range far in the future leaves no matching sales.
+    await range.fill('01/01/2099 – 31/12/2099')
     await expect(page.getByText('No sales orders match the current filters.')).toBeVisible()
 
     // An impossible date is flagged and does not change the filter.
-    await to.fill('31/02/2099')
-    await expect(to).toHaveAttribute('aria-invalid', 'true')
-    expect(await to.evaluate((input: HTMLInputElement) => input.validationMessage)).toBe('Enter a date as DD/MM/YYYY.')
+    await range.fill('01/01/2099 – 31/02/2099')
+    await expect(range).toHaveAttribute('aria-invalid', 'true')
 
     await page.getByRole('button', { name: 'Clear filters' }).click()
-    await expect(from).toHaveValue('')
-    await expect(to).toHaveValue('')
-    await expect(to).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(range).toHaveValue('')
+    await expect(range).not.toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByText('No sales orders match the current filters.')).toBeHidden()
-    note(testInfo, 'From/To show DD/MM/YYYY, open from anywhere on the box, and filter on typed dates.')
+    note(testInfo, 'The date range shows DD/MM/YYYY – DD/MM/YYYY, opens from anywhere on the box, and filters on quick, picked and typed ranges.')
+  })
+
+  test('TC-05.1b Calendar jumps a year with « » and a month with ‹ ›', async ({ page }) => {
+    await loginAsAdmin(page)
+    await navigate(page, '/admin/approvals')
+    await page.getByRole('button', { name: /Stock & warehouse/ }).click()
+    const day = page.locator('label', { hasText: 'Day' }).locator('input[placeholder="DD/MM/YYYY"]')
+    await day.click()
+    const year = calendar(page).getByRole('combobox').nth(1)
+    const thisYear = new Date().getFullYear()
+    await expect(year).toHaveValue(String(thisYear))
+    await calendar(page).getByRole('button', { name: 'Previous year' }).click()
+    await expect(year).toHaveValue(String(thisYear - 1))
+    await calendar(page).getByRole('button', { name: 'Next year' }).click()
+    await expect(year).toHaveValue(String(thisYear))
+    await page.keyboard.press('Escape')
+    await expect(calendar(page)).toBeHidden()
   })
 
   test('TC-05.2 Approvals Day selector works with the keyboard and changes the report day', async ({ page }) => {
@@ -146,16 +176,19 @@ test.describe('Date input on a phone', () => {
     await navigate(page, '/admin/sales')
     await page.waitForLoadState('networkidle')
 
-    const to = dateField(page, 'To date')
-    await to.scrollIntoViewIfNeeded()
-    await to.tap()
+    const range = rangeField(page, 'Date range')
+    await range.scrollIntoViewIfNeeded()
+    await range.tap()
     await expect(calendar(page)).toBeVisible()
-    await expect(to).toHaveAttribute('inputmode', 'none')
-    await expectCalendarOnScreen(page, to, { mayCoverBox: true })
+    await expect(range).toHaveAttribute('inputmode', 'none')
+    await expectCalendarOnScreen(page, range, { mayCoverBox: true })
+    // One month on a phone.
+    await expect(calendar(page).locator('table')).toHaveCount(1)
     await screenshot(page, 'date-input-phone-calendar', testInfo)
 
     await calendar(page).getByRole('button', { name: 'Today', exact: true }).tap()
-    await expect(to).toHaveValue(ddmmyyyy(new Date()))
+    const today = ddmmyyyy(new Date())
+    await expect(range).toHaveValue(`${today} – ${today}`)
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,

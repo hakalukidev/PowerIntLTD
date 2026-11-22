@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateRangeInput } from '@/components/ui/date-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useERP } from '@/lib/erp/provider'
@@ -275,7 +275,7 @@ export function ReportScreen() {
     void exportXlsx(
       'ims-user-performance-report.xlsx',
       'User Performance',
-      ['User', 'Role', 'Orders', 'Pending Orders', 'Completed Orders', 'Revenue', 'Due'],
+      ['User', 'Role', 'Orders', 'Pending Orders', 'Completed Orders', 'Revenue', 'Credit'],
       userReport.map((row) => [row.name, row.role, row.totalOrders, row.pendingOrders, row.completedOrders, row.revenue, row.due])
     )
   }
@@ -327,16 +327,17 @@ export function ReportScreen() {
                 </Select>
               </div>
               {primaryDateColumn ? (
-                <>
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">From ({primaryDateColumn.label})</p>
-                    <DateInput value={dateFrom} onChange={(value) => setDateFrom(value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">To ({primaryDateColumn.label})</p>
-                    <DateInput value={dateTo} onChange={(value) => setDateTo(value)} />
-                  </div>
-                </>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Date range ({primaryDateColumn.label})</p>
+                  <DateRangeInput
+                    from={dateFrom}
+                    to={dateTo}
+                    onChange={(start, end) => {
+                      setDateFrom(start)
+                      setDateTo(end)
+                    }}
+                  />
+                </div>
               ) : null}
               <div className="space-y-2">
                 <p className="text-sm font-medium">Search</p>

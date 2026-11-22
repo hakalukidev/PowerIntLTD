@@ -211,7 +211,7 @@ export default function SalesTargetPage() {
                     <p className="text-xs text-muted-foreground">of {formatCurrency(amountTarget, currency)}</p>
                   </div>
                   <div className="col-span-2 rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <p className="text-xs text-muted-foreground">Due collected from credit sales</p>
+                    <p className="text-xs text-muted-foreground">Credit collected from credit sales</p>
                     <p className="font-semibold">
                       {formatCurrency(amountCollected, currency)}
                       {amountSold > 0 ? (
@@ -255,7 +255,7 @@ export default function SalesTargetPage() {
             <DialogTitle>Record sale</DialogTitle>
             <DialogDescription>
               Adds to {formatMonthLabel(selectedMonth)}&apos;s running totals for this employee. Commission is paid for the share of sales
-              whose due money is collected, so record collections here too.
+              whose credit money is collected, so record collections here too.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={handleRecordSale}>
@@ -268,7 +268,7 @@ export default function SalesTargetPage() {
               <Input type="number" min="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
             </div>
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">Due collected (BDT)</p>
+              <p className="text-sm font-medium text-foreground">Credit collected (BDT)</p>
               <Input type="number" min="0" value={collected} onChange={(event) => setCollected(event.target.value)} />
             </div>
             <div className="space-y-2">

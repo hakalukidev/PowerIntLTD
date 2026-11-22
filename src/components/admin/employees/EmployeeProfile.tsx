@@ -369,7 +369,7 @@ export function EmployeeProfile({ employee, selfView = false }: { employee: Empl
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Due collected</span>
+                    <span className="text-muted-foreground">Credit collected</span>
                     <span className="font-medium">{formatCurrency(pay.amountCollected, currency)} ({pay.collectionPercent.toFixed(1)}%)</span>
                   </div>
                   <Progress value={Math.min(pay.collectionPercent, 100)} />
@@ -634,7 +634,7 @@ export function EmployeeProfile({ employee, selfView = false }: { employee: Empl
             <div>
               <CardTitle>Clients · {[zoneName, employee.area].filter(Boolean).join(' · ')}</CardTitle>
               <CardDescription>
-                {clients.length} client(s) in {selfView ? 'your' : 'the'} {employee.area ? 'area' : 'zone'} · total due {formatCurrency(clientDue, currency)}
+                {clients.length} client(s) in {selfView ? 'your' : 'the'} {employee.area ? 'area' : 'zone'} · total credit {formatCurrency(clientDue, currency)}
               </CardDescription>
             </div>
             <div className="relative sm:w-64">
@@ -651,7 +651,7 @@ export function EmployeeProfile({ employee, selfView = false }: { employee: Empl
                     <TableHead>Phone</TableHead>
                     <TableHead>Area</TableHead>
                     <TableHead className="text-right">Credit limit</TableHead>
-                    <TableHead className="text-right">Due</TableHead>
+                    <TableHead className="text-right">Credit</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

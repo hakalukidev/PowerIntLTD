@@ -31,6 +31,11 @@ function shortRef(prefix: string, id: string) {
 export const complaintRef = (id: string) => shortRef('CP', id)
 export const replacementRef = (id: string) => shortRef('RP', id)
 export const returnRef = (id: string) => shortRef('RR', id)
+/** Supplier return sheet lines: `SR` faulty pieces sent to the supplier, `SP` replacement received from them. */
+/** Reference of a damage report from the Damage Products section. */
+export const damageProductRef = (id: string) => shortRef('DMG', id)
+
+export const supplierReturnRef = (id: string, direction: 'sent' | 'received') => shortRef(direction === 'sent' ? 'SR' : 'SP', id)
 
 type LineSource = {
   items?: ProductLine[]

@@ -37,7 +37,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { DateInput } from '@/components/ui/date-input'
+import { DateRangeInput } from '@/components/ui/date-input'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -71,8 +71,8 @@ const SALES_COLUMNS = [
   { key: 'zone', label: 'Zone' },
   { key: 'subZone', label: 'Sub-zone' },
   { key: 'total', label: 'Total' },
-  { key: 'paid', label: 'Paid' },
-  { key: 'due', label: 'Total due' },
+  { key: 'paid', label: 'Debit' },
+  { key: 'due', label: 'Total credit' },
   { key: 'status', label: 'Status' },
   // The table marks only cash sales; the Excel and PDF exports write Credit or Cash on every row.
   { key: 'saleType', label: 'Sale type' },
@@ -484,7 +484,7 @@ export function SalesScreen() {
       salesPersonName ? `Sales person: ${salesPersonName}` : '',
       zoneFilterName ? `Zone: ${zoneFilterName}` : '',
       subZoneFilterName ? `Sub-zone: ${subZoneFilterName}` : '',
-      dueOnly ? 'Due only' : '',
+      dueOnly ? 'Credit only' : '',
     ].filter(Boolean)
     const period = fromDate || toDate ? `${fromDate ? formatDate(fromDate) : 'Start'} – ${toDate ? formatDate(toDate) : 'Today'}` : 'All dates'
 
@@ -546,7 +546,7 @@ export function SalesScreen() {
           <tr>
             <td class="label">Total sales</td><td class="numeric">${money(totals.total)}</td>
             <td class="label">Collected</td><td class="numeric">${money(totals.paid)}</td>
-            <td class="label">Due</td><td class="numeric">${money(totals.due)}</td>
+            <td class="label">Credit</td><td class="numeric">${money(totals.due)}</td>
           </tr>
         </table>
         <style>
@@ -741,7 +741,7 @@ export function SalesScreen() {
                 className="h-10 rounded-xl"
                 onClick={() => setDueOnly((current) => !current)}
               >
-                Due only
+                Credit only
               </Button>
             </div>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-6">
@@ -799,12 +799,15 @@ export function SalesScreen() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">From date</p>
-                <DateInput value={fromDate} onChange={(value) => setFromDate(value)} />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">To date</p>
-                <DateInput value={toDate} onChange={(value) => setToDate(value)} />
+                <p className="text-xs font-medium text-muted-foreground">Date range</p>
+                <DateRangeInput
+                  from={fromDate}
+                  to={toDate}
+                  onChange={(start, end) => {
+                    setFromDate(start)
+                    setToDate(end)
+                  }}
+                />
               </div>
               <div className="flex items-end">
                 <Button variant="ghost" className="h-10 rounded-xl" onClick={resetFilters}>
@@ -824,8 +827,8 @@ export function SalesScreen() {
                     {isVisible('zone') ? <TableHead>Zone</TableHead> : null}
                     {isVisible('subZone') ? <TableHead>Sub-zone</TableHead> : null}
                     {isVisible('total') ? <TableHead>Total</TableHead> : null}
-                    {isVisible('paid') ? <TableHead>Paid</TableHead> : null}
-                    {isVisible('due') ? <TableHead>Total due</TableHead> : null}
+                    {isVisible('paid') ? <TableHead>Debit</TableHead> : null}
+                    {isVisible('due') ? <TableHead>Total credit</TableHead> : null}
                     {isVisible('status') ? <TableHead>Status</TableHead> : null}
                     {isVisible('saleType') ? <TableHead>Sale type</TableHead> : null}
                     {isVisible('saleDate') ? <TableHead>Sale date</TableHead> : null}
@@ -1022,7 +1025,7 @@ export function SalesScreen() {
 
               {isCancelled(detailsOrder) ? (
                 <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-700 dark:text-rose-300" data-testid="order-cancelled-banner">
-                  Cancelled. This bill counts in no sales total and is off the dealer&apos;s due
+                  Cancelled. This bill counts in no sales total and is off the dealer&apos;s credit
                   {detailsOrder.paid > 0 ? `; the ${formatCurrency(detailsOrder.paid, data?.settings.currency)} paid stays as their advance` : ''}.
                 </p>
               ) : null}
@@ -1136,10 +1139,10 @@ export function SalesScreen() {
                 <dd className="text-right">{formatCurrency(detailsOrder.discount ?? 0, data?.settings.currency)}</dd>
                 <dt className="text-muted-foreground">Payable</dt>
                 <dd className="text-right font-medium">{formatCurrency(detailsOrder.total, data?.settings.currency)}</dd>
-                <dt className="text-muted-foreground">Paid</dt>
+                <dt className="text-muted-foreground">Debit</dt>
                 <dd className="text-right">{formatCurrency(detailsOrder.paid, data?.settings.currency)}</dd>
                 <div className="col-span-2 flex justify-between gap-4 border-t border-border/70 pt-1.5 font-semibold">
-                  <dt>Due</dt>
+                  <dt>Credit</dt>
                   <dd className={cn('text-right', detailsOrder.due > 0 && 'text-rose-600 dark:text-rose-400')}>
                     {formatCurrency(detailsOrder.due, data?.settings.currency)}
                   </dd>

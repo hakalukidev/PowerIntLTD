@@ -68,11 +68,11 @@ export const REPORT_SOURCES: ReportSource[] = [
       col('status', 'Status', 'string', { filterable: true }),
       col('paymentStatus', 'Payment Status', 'string', { filterable: true }),
       col('total', 'Total', 'currency'),
-      col('paid', 'Paid', 'currency'),
-      col('due', 'Due', 'currency'),
+      col('paid', 'Debit', 'currency'),
+      col('due', 'Credit', 'currency'),
       col('deliveryDate', 'Planned Delivery', 'date'),
       col('deliveredAt', 'Delivered Date', 'date'),
-      col('ref', 'Due Reference', 'string', { filterable: true }),
+      col('ref', 'Credit Reference', 'string', { filterable: true }),
       col('products', 'Products', 'string', { searchable: true }),
       col('totalQuantity', 'Total Qty', 'number'),
     ],
@@ -125,7 +125,7 @@ export const REPORT_SOURCES: ReportSource[] = [
   {
     id: 'customers',
     label: 'Customers',
-    description: 'Customer ledger with dues and location.',
+    description: 'Customer ledger with credit and location.',
     rows: (data) =>
       toArray(data.customers).map((customer) => ({
         name: customer.name,
@@ -140,7 +140,7 @@ export const REPORT_SOURCES: ReportSource[] = [
       col('company', 'Company', 'string', { searchable: true }),
       col('phone', 'Phone', 'string', { searchable: true }),
       col('location', 'Location', 'string', { filterable: true }),
-      col('due', 'Due', 'currency', { balance: true }),
+      col('due', 'Credit', 'currency', { balance: true }),
       col('createdAt', 'Created', 'date', { isPrimaryDate: true }),
     ],
   },
@@ -320,7 +320,7 @@ export const REPORT_SOURCES: ReportSource[] = [
   {
     id: 'userPerformance',
     label: 'User Performance',
-    description: 'Orders, revenue, and due amounts attributed to each sales user.',
+    description: 'Orders, revenue, and credit amounts attributed to each sales user.',
     rows: (data) => {
       const orders = countedOrders(data)
       return toArray(data.users).map((user) => {
@@ -343,7 +343,7 @@ export const REPORT_SOURCES: ReportSource[] = [
       col('pendingOrders', 'Pending', 'number'),
       col('completedOrders', 'Completed', 'number'),
       col('revenue', 'Revenue', 'currency'),
-      col('due', 'Due', 'currency'),
+      col('due', 'Credit', 'currency'),
     ],
   },
   {

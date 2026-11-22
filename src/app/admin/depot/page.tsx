@@ -213,7 +213,7 @@ export default function DepotPage() {
                     ['Owner login', (depot.ownerUserId && data?.users[depot.ownerUserId]?.name) || 'Not linked'],
                     ['Delivers from', data?.warehouses[depot.warehouseId]?.name ?? '—'],
                     ['Dealers', String(dealers.length)],
-                    ['Dealers’ due', formatCurrency(totalDue, data?.settings.currency)],
+                    ['Dealers’ credit', formatCurrency(totalDue, data?.settings.currency)],
                     ['Depot prices set', `${pricedCount} ${pricedCount === 1 ? 'product' : 'products'}`],
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -261,7 +261,7 @@ export default function DepotPage() {
                           <TableHead>ID</TableHead>
                           <TableHead>Phone</TableHead>
                           <TableHead>Zone</TableHead>
-                          <TableHead className="text-right">Due</TableHead>
+                          <TableHead className="text-right">Credit</TableHead>
                           {canEdit ? <TableHead className="text-right">Action</TableHead> : null}
                         </TableRow>
                       </TableHeader>

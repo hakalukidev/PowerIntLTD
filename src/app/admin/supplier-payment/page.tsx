@@ -498,7 +498,7 @@ export default function SupplierPaymentPage() {
                   <Textarea
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
-                    placeholder={isGoods ? 'Why the goods are being sent, e.g. adjustment against due' : 'e.g. Transaction ID, cheque no.'}
+                    placeholder={isGoods ? 'Why the goods are being sent, e.g. adjustment against credit' : 'e.g. Transaction ID, cheque no.'}
                     rows={2}
                   />
                 </div>
@@ -549,7 +549,7 @@ export default function SupplierPaymentPage() {
                         <dd className="tabular-nums">{formatCurrency(pendingForSupplier)}</dd>
                       </div>
                       <div className="flex justify-between gap-2 border-t border-border pt-1.5 font-semibold">
-                        <dt>Total paid</dt>
+                        <dt>Total debit</dt>
                         <dd className="tabular-nums">{formatCurrency(approvedForSupplier)}</dd>
                       </div>
                     </dl>

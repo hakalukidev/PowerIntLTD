@@ -1135,19 +1135,19 @@ export function SupplierDetailsDialog({
             {field(['Pieces taken', `${payable.purchaseQuantity.toLocaleString('en-BD')} pcs`])}
             {field(['Pieces paid off', `${payable.paidQuantity.toLocaleString('en-BD')} pcs`])}
             {field(['Pieces still unpaid', `${payable.unpaidQuantity.toLocaleString('en-BD')} pcs`])}
-            {field(['Opening due', formatCurrency(payable.openingDue, currency)])}
-            {field(['Paid amount', formatCurrency(payable.paid, currency)])}
+            {field(['Opening credit', formatCurrency(payable.openingDue, currency)])}
+            {field(['Debit amount', formatCurrency(payable.paid, currency)])}
             <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{payable.payable < 0 ? 'Paid in advance' : 'Outstanding due'}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{payable.payable < 0 ? 'Paid in advance' : 'Outstanding credit'}</p>
               <p className={cn('mt-0.5 font-semibold', payable.payable > 0 && 'text-rose-600 dark:text-rose-400')}>
                 {formatCurrency(Math.abs(payable.payable), currency)}
               </p>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Outstanding due = opening due + product value taken − paid amount. Pieces paid off: payments clear the opening due first, then purchases
+            Outstanding credit = opening credit + product value taken − debit amount. Pieces paid off: payments clear the opening credit first, then purchases
             oldest first.
-            {payable.pendingPayment > 0 ? ` ${formatCurrency(payable.pendingPayment, currency)} in payments is awaiting approval and not counted as paid yet.` : ''}
+            {payable.pendingPayment > 0 ? ` ${formatCurrency(payable.pendingPayment, currency)} in payments is awaiting approval and not counted as debit yet.` : ''}
           </p>
 
           <SupplierProductAccount supplierId={supplier.id} />
@@ -1163,14 +1163,14 @@ export function SupplierDetailsDialog({
                     <TableHead>Date</TableHead>
                     <TableHead>Details</TableHead>
                     <TableHead className="text-right">Purchase</TableHead>
-                    <TableHead className="text-right">Paid</TableHead>
-                    <TableHead className="text-right">Due</TableHead>
+                    <TableHead className="text-right">Debit</TableHead>
+                    <TableHead className="text-right">Credit</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   <TableRow>
                     <TableCell />
-                    <TableCell className="font-medium">Opening due</TableCell>
+                    <TableCell className="font-medium">Opening credit</TableCell>
                     <TableCell />
                     <TableCell />
                     <TableCell className="whitespace-nowrap text-right font-medium">{formatCurrency(openingDue, currency)}</TableCell>

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useERP } from '@/lib/erp/provider'
 import { onHandTotal, warehouseSplit } from '@/lib/erp/stock'
 import { formatDateTime, formatTableAmount, getProductStatus } from '@/lib/erp/utils'
+import { TableZoomArea } from '@/components/ui/table'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -100,6 +101,7 @@ export function ProductDetailsDialog({
               <div className="space-y-2">
                 <p className="text-sm font-medium text-foreground">Stock by warehouse</p>
                 <div className="overflow-hidden rounded-2xl border border-border/70">
+                  <TableZoomArea>
                   <table className="w-full text-sm" data-product-warehouses>
                     <thead className="bg-muted/40 text-left text-xs uppercase tracking-[0.1em] text-muted-foreground">
                       <tr>
@@ -135,6 +137,7 @@ export function ProductDetailsDialog({
                       </tfoot>
                     ) : null}
                   </table>
+                  </TableZoomArea>
                 </div>
               </div>
 

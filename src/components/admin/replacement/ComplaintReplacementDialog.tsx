@@ -22,6 +22,7 @@ import {
 import type { ComplaintRecord, DepositStatus, ERPData, ProductLine, ReplacementRecord, ReplacementReturnRecord } from '@/lib/erp/types'
 import { formatDate, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { TableZoomArea } from '@/components/ui/table'
 
 export const STATUS_STYLES: Record<DepositStatus, string> = {
   pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
@@ -79,6 +80,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function LinesTable({ lines, extra }: { lines: ProductLine[]; extra?: (line: ProductLine) => React.ReactNode }) {
   return (
+    <TableZoomArea>
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs text-muted-foreground">
@@ -104,6 +106,7 @@ function LinesTable({ lines, extra }: { lines: ProductLine[]; extra?: (line: Pro
         ))}
       </tbody>
     </table>
+    </TableZoomArea>
   )
 }
 
@@ -239,6 +242,7 @@ export function ReplacementChainDialog({
                   <Row label="Submitted" value={formatDate(replacement.createdAt)} />
                   <Row label="Courier" value={replacement.courierName} />
                   <Row label="Problem" value={replacement.problem} />
+                  {replacement.solution ? <Row label="Solution" value={replacement.solution} /> : null}
                   <Row label="Note" value={replacement.note} />
                   <Row label="Submitted by" value={replacement.submittedByName} />
                   {replacement.reviewedByName ? <Row label="Reviewed by" value={replacement.reviewedByName} /> : null}

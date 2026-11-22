@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 
+import { CourierNameInput } from '@/components/admin/master-data/CourierNameInput'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
@@ -39,7 +40,7 @@ function orderMessage(request: OrderRequestRecord, companyName: string) {
   return [
     `Dear ${request.customerName}, your order has been confirmed by ${companyName}.`,
     `Items: ${lines}.`,
-    `Total: ${request.total.toLocaleString()} BDT, paid ${request.paid.toLocaleString()}, due ${request.due.toLocaleString()}.`,
+    `Total: ${request.total.toLocaleString()} BDT, paid ${request.paid.toLocaleString()}, credit ${request.due.toLocaleString()}.`,
     `Delivery: ${formatDate(request.deliveryDate)}${request.courierName ? ` by ${request.courierName}` : ''}.`,
   ].join('\n')
 }
@@ -296,12 +297,12 @@ export function OrderRequestCard({
               </>
             ) : null}
             <SummaryRow label={request.discount ? 'Payable' : 'Total'} value={formatCurrency(request.total)} />
-            <SummaryRow label="Paid now" value={formatCurrency(request.paid)} />
-            <SummaryRow label="Added to due" value={formatCurrency(request.due)} />
+            <SummaryRow label="Debit now" value={formatCurrency(request.paid)} />
+            <SummaryRow label="Added to credit" value={formatCurrency(request.due)} />
             {request.due > 0 && request.paymentDueDate ? <SummaryRow label="Payment due date" value={formatDate(request.paymentDueDate)} /> : null}
             {request.due > 0 && request.dueReference ? (
               <SummaryRow
-                label="Who collects the due"
+                label="Who collects the credit"
                 value={DUE_REFERENCE_OPTIONS.find((option) => option.value === request.dueReference)?.label ?? request.dueReference}
               />
             ) : null}
@@ -316,11 +317,11 @@ export function OrderRequestCard({
             <SummaryRow label="Orders so far" value={history.orderCount} />
             <SummaryRow label="Units bought" value={history.units} />
             <SummaryRow label="Total bought" value={formatCurrency(history.amount)} />
-            <SummaryRow label="Total paid on orders" value={formatCurrency(history.paid)} />
+            <SummaryRow label="Total debit on orders" value={formatCurrency(history.paid)} />
             <SummaryRow label="Last order" value={history.lastOrderAt ? formatDate(history.lastOrderAt) : '—'} />
             <SummaryRow label="Deposits pending" value={formatCurrency(history.pendingDeposits)} />
-            <SummaryRow label="Current due" value={formatDealerBalance(currentDue)} strong />
-            <SummaryRow label="Due after this order" value={formatDealerBalance(dueAfter)} />
+            <SummaryRow label="Current credit" value={formatDealerBalance(currentDue)} strong />
+            <SummaryRow label="Credit after this order" value={formatDealerBalance(dueAfter)} />
             <SummaryRow label="Credit limit" value={creditLimit > 0 ? formatCurrency(creditLimit) : 'No limit'} />
             <SummaryRow
               label="Available after"
@@ -478,7 +479,7 @@ export function EditOrderDialog({ request, onClose, onSaved }: { request: OrderR
           </Button>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1 text-sm">
-              <span className="font-medium">Paid now</span>
+              <span className="font-medium">Debit now</span>
               <Input type="number" min={0} value={paid} onChange={(event) => setPaid(event.target.value)} />
             </label>
             <label className="space-y-1 text-sm">
@@ -487,7 +488,7 @@ export function EditOrderDialog({ request, onClose, onSaved }: { request: OrderR
             </label>
             <label className="space-y-1 text-sm">
               <span className="font-medium">Courier</span>
-              <Input value={courierName} onChange={(event) => setCourierName(event.target.value)} />
+              <CourierNameInput value={courierName} onChange={setCourierName} />
             </label>
           </div>
           <p className="text-right text-sm font-semibold tabular-nums">

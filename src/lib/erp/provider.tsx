@@ -313,6 +313,9 @@ type ERPContextValue = {
   submitReplacementReturn: (input: ReplacementReturnInput) => Promise<void>
   reviewReplacementReturn: (returnId: string, decision: 'approve' | 'reject') => Promise<void>
   saveReturnComment: (replacementId: string, productId: string, text: string) => Promise<void>
+  /** After final approval: keeps an uploaded courier receipt / booking slip photo on the return. */
+  addReturnCourierImage: (returnId: string, image: { url: string; publicId: string }) => Promise<void>
+  removeReturnCourierImage: (returnId: string, imageId: string) => Promise<void>
   submitExpense: (input: ExpenseInput) => Promise<void>
   reviewExpense: (expenseId: string, decision: 'approve' | 'reject') => Promise<void>
   saveSupplierReturn: (input: SupplierReturnInput) => Promise<void>
@@ -357,7 +360,8 @@ type ERPContextValue = {
   saveCourier: (input: CourierInput, courierId?: string) => Promise<void>
   updateCourierStatus: (courierId: string, status: CourierRecord['status']) => Promise<void>
   deleteCourier: (courierId: string) => Promise<void>
-  saveDamageProduct: (input: DamageProductInput, damageProductId?: string) => Promise<void>
+  /** Resolves to the report's id. */
+  saveDamageProduct: (input: DamageProductInput, damageProductId?: string) => Promise<string | undefined>
   updateDamageProductStatus: (damageProductId: string, status: DamageProductRecord['status']) => Promise<void>
   deleteDamageProduct: (damageProductId: string) => Promise<void>
   saveLead: (input: LeadInput, leadId?: string) => Promise<void>
@@ -1427,7 +1431,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     try {
       await authorizedFetch('/api/erp/recompute-due', { method: 'POST', body: { customerId } })
     } catch (reason) {
-      console.warn(`The due of dealer ${customerId} was not recomputed:`, reason)
+      console.warn(`The credit of dealer ${customerId} was not recomputed:`, reason)
     }
   }
 
@@ -1499,7 +1503,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
             customerId: id,
             customerName: normalized.name,
             date: createdAt,
-            particulars: 'Opening due',
+            particulars: 'Opening credit',
             qty: 0,
             unitPrice: 0,
             debit: 0,
@@ -2404,7 +2408,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     const discount = Math.min(Math.max(input.discount ?? 0, 0), subtotal)
     const total = subtotal - discount
     if (input.paid < 0) {
-      throw new Error('Paid amount cannot be negative.')
+      throw new Error('Debit amount cannot be negative.')
     }
 
     const orderId = createId('order')
@@ -3099,7 +3103,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     if (outcome === 'approved') {
       await writeNotification(
         cancelling ? 'Order cancelled' : 'Order brought back',
-        `${request.billNumber} (${request.customerName}) is now "${toLabel}"${entryId ? `; ${request.amount.toLocaleString()} ${cancelling ? 'taken off' : 'put back on'} the dealer's due` : ''}.`,
+        `${request.billNumber} (${request.customerName}) is now "${toLabel}"${entryId ? `; ${request.amount.toLocaleString()} ${cancelling ? 'taken off' : 'put back on'} the dealer's credit` : ''}.`,
         'info',
         ['admin', 'sales_person', 'accountant']
       )
@@ -4344,6 +4348,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
         guaranteeDate: summary.guaranteeDate,
         serialNumber: summary.serialNumber,
         problem: input.problem.trim(),
+        solution: input.solution?.trim() ?? '',
         note: input.note?.trim() ?? '',
         quantity: summary.quantity,
         courierName: input.courierName?.trim() ?? '',
@@ -4524,6 +4529,72 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     )
   }
 
+  function canManageCourierImages() {
+    if (!data || !currentUser) return false
+    return userRoleIds(currentUser).includes('admin') || hasPermissionCheck(data, currentUser, 'customers.create')
+  }
+
+  async function addReturnCourierImage(returnId: string, image: { url: string; publicId: string }) {
+    if (!data || !currentUser) {
+      return
+    }
+    if (!canManageCourierImages()) {
+      throw new Error('You do not have permission to upload courier images.')
+    }
+    const item = data.replacementReturns[returnId]
+    if (!item) {
+      throw new Error('Replacement return not found.')
+    }
+    if (item.status !== 'approved') {
+      throw new Error('Courier images can be added only after the return is approved.')
+    }
+
+    const id = createId('courierimg')
+    const now = new Date().toISOString()
+    await update(ref(getDatabaseOrThrow(), `erp/replacementReturns/${returnId}`), {
+      [`courierImages/${id}`]: {
+        id,
+        url: image.url,
+        publicId: image.publicId,
+        uploadedById: currentUser.id,
+        uploadedByName: currentUser.name,
+        uploadedAt: now,
+      },
+      updatedAt: now,
+    })
+    await writeActivity(
+      'replacement_return_courier_image_added',
+      'support',
+      `Uploaded a courier image on replacement return ${returnRef(item.id)} (${item.customerName}).`
+    )
+  }
+
+  async function removeReturnCourierImage(returnId: string, imageId: string) {
+    if (!data || !currentUser) {
+      return
+    }
+    if (!canManageCourierImages()) {
+      throw new Error('You do not have permission to remove courier images.')
+    }
+    const item = data.replacementReturns[returnId]
+    const image = item?.courierImages?.[imageId]
+    if (!item || !image) {
+      throw new Error('Courier image not found.')
+    }
+
+    await update(ref(getDatabaseOrThrow(), `erp/replacementReturns/${returnId}`), {
+      [`courierImages/${imageId}`]: null,
+      updatedAt: new Date().toISOString(),
+    })
+    // The record is gone either way; a file left in storage is only clutter.
+    await deleteCloudinaryImage(image.publicId).catch(() => undefined)
+    await writeActivity(
+      'replacement_return_courier_image_removed',
+      'support',
+      `Removed a courier image from replacement return ${returnRef(item.id)} (${item.customerName}).`
+    )
+  }
+
   /** Keeps (or clears) a note on a product still due back from an approved replacement. */
   async function saveReturnComment(replacementId: string, productId: string, text: string) {
     if (!data || !currentUser) {
@@ -4584,6 +4655,11 @@ export function ERPProvider({ children }: { children: ReactNode }) {
         quantity,
         date: input.date,
         note: input.note?.trim() ?? '',
+        serialNumber: input.serialNumber?.trim() ?? '',
+        courierName: input.courierName?.trim() ?? '',
+        problem: input.problem?.trim() ?? '',
+        solution: input.solution?.trim() ?? '',
+        damageProductId: input.damageProductId && data.damageProducts[input.damageProductId] ? input.damageProductId : '',
         createdById: currentUser.id,
         createdByName: currentUser.name,
         createdAt: now,
@@ -5400,7 +5476,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       if (before.quantity !== after.quantity) changes.push({ field: `${name} quantity`, from: String(before.quantity), to: String(after.quantity) })
       if (before.unitPrice !== after.unitPrice) changes.push({ field: `${name} price`, from: String(before.unitPrice), to: String(after.unitPrice) })
     })
-    if (request.paid !== priced.paid) changes.push({ field: 'Paid', from: String(request.paid), to: String(priced.paid) })
+    if (request.paid !== priced.paid) changes.push({ field: 'Debit', from: String(request.paid), to: String(priced.paid) })
     if (request.deliveryDate.slice(0, 10) !== edit.deliveryDate.slice(0, 10)) {
       changes.push({ field: 'Delivery date', from: request.deliveryDate.slice(0, 10), to: edit.deliveryDate.slice(0, 10) })
     }
@@ -5738,7 +5814,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     }
 
     if (entry.kind === 'opening') {
-      throw new Error('The opening due is changed from the dealer form.')
+      throw new Error('The opening credit is changed from the dealer form.')
     }
     if (entry.kind) {
       throw new Error(`This line belongs to ${entry.billNumber || 'an order'} being cancelled or brought back; it changes only with the order.`)
@@ -5861,9 +5937,15 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     const existing = damageProductId ? data.damageProducts[damageProductId] : null
     const id = existing?.id ?? createId('dmg')
     const now = new Date().toISOString()
+    const product = input.productId ? data.products[input.productId] : null
+    const supplier = input.supplierId ? data.suppliers[input.supplierId] : null
     const damageProduct = {
       id,
+      productId: product?.id ?? '',
       productName,
+      supplierId: supplier?.id ?? '',
+      supplierName: supplier?.name ?? '',
+      serialNumber: input.serialNumber?.trim() ?? '',
       quantity: Math.max(input.quantity ?? 0, 0),
       zone,
       reportedDate: input.reportedDate?.trim() || existing?.reportedDate || now,
@@ -5884,6 +5966,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
         ? `Updated damage report for ${damageProduct.productName}.`
         : `Reported damage for ${damageProduct.quantity} x ${damageProduct.productName} in ${damageProduct.zone} zone.`
     )
+    return id
   }
 
   async function updateDamageProductStatus(damageProductId: string, status: DamageProductRecord['status']) {
@@ -6445,7 +6528,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     const amount = Math.max(input.amount ?? 0, 0)
     const collected = Math.max(input.collected ?? 0, 0)
     if (units <= 0 && amount <= 0 && collected <= 0) {
-      throw new Error('Enter units sold, a sales amount, or the due money collected.')
+      throw new Error('Enter units sold, a sales amount, or the credit money collected.')
     }
 
     const db = getDatabaseOrThrow()
@@ -6636,9 +6719,21 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     if (reportId && !existing) {
       throw new Error('Battery report not found.')
     }
-    const customer = data.customers[input.customerId]
-    if (!customer) {
+    const source = input.source === 'company' ? 'company' : 'dealer'
+    const customer = input.customerId ? data.customers[input.customerId] : undefined
+    if (source === 'dealer' && !customer) {
       throw new Error('Select the dealer the battery came from.')
+    }
+    if (input.customerId && !customer) {
+      throw new Error('Dealer not found.')
+    }
+    const supplier = source === 'company' && input.supplierId ? data.suppliers[input.supplierId] : undefined
+    if (source === 'company' && !supplier) {
+      throw new Error('Select the company the battery came from.')
+    }
+    const supplierReturn = source === 'company' && input.supplierReturnId ? data.supplierReturns?.[input.supplierReturnId] : undefined
+    if (source === 'company' && input.supplierReturnId && (!supplierReturn || supplierReturn.supplierId !== supplier?.id)) {
+      throw new Error('That return entry does not belong to the selected company.')
     }
     const product = data.products[input.productId]
     if (!product) {
@@ -6659,8 +6754,11 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       id,
       reportNo: existing?.reportNo ?? `BCR-${String(highest + 1).padStart(4, '0')}`,
       checkDate: input.checkDate,
-      customerId: customer.id,
-      customerName: customer.name,
+      source,
+      ...(supplier ? { supplierId: supplier.id, supplierName: supplier.company || supplier.name } : {}),
+      ...(supplierReturn ? { supplierReturnId: supplierReturn.id } : {}),
+      customerId: customer?.id ?? '',
+      customerName: customer?.name ?? '',
       endCustomerName: input.endCustomerName.trim(),
       endCustomerPhone: input.endCustomerPhone.trim(),
       productId: product.id,
@@ -6693,7 +6791,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     await writeActivity(
       existing ? 'battery_report_updated' : 'battery_report_created',
       'support',
-      `${existing ? 'Updated' : 'Wrote'} battery check report ${report.reportNo} for ${product.name} (${customer.name}).`
+      `${existing ? 'Updated' : 'Wrote'} battery check report ${report.reportNo} for ${product.name} (${supplier ? `from ${report.supplierName}` : customer?.name ?? ''}).`
     )
     return id
   }
@@ -7182,6 +7280,8 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       submitReplacementReturn: viewOnlyForZone(submitReplacementReturn),
       reviewReplacementReturn: viewOnlyForZone(reviewReplacementReturn),
       saveReturnComment: viewOnlyForZone(saveReturnComment),
+      addReturnCourierImage: viewOnlyForZone(addReturnCourierImage),
+      removeReturnCourierImage: viewOnlyForZone(removeReturnCourierImage),
       submitExpense,
       reviewExpense,
       saveSupplierReturn,

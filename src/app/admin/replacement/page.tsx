@@ -44,6 +44,7 @@ export default function ReplacementPage() {
   const [complaintId, setComplaintId] = useState('')
   const [lines, setLines] = useState<DraftLine[]>(() => [emptyDraftLine()])
   const [problem, setProblem] = useState('')
+  const [solution, setSolution] = useState('')
   const [note, setNote] = useState('')
   const [courierName, setCourierName] = useState('')
   const [formVersion, setFormVersion] = useState(0)
@@ -133,6 +134,7 @@ export default function ReplacementPage() {
     setComplaintId('')
     setLines([emptyDraftLine()])
     setProblem('')
+    setSolution('')
     setNote('')
     setCourierName('')
     setPreReplacement(false)
@@ -158,6 +160,7 @@ export default function ReplacementPage() {
         customerId: customer.id,
         items: productLines,
         problem,
+        solution,
         note,
         courierName,
         complaintId: linkedComplaint && linkedComplaint.customerId === customer.id ? linkedComplaint.id : undefined,
@@ -288,6 +291,17 @@ export default function ReplacementPage() {
                     Problem<span className="ml-0.5 text-rose-500">*</span>
                   </p>
                   <Textarea value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="What is wrong with the product?" rows={3} required />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <p className="text-sm font-medium">
+                    Solution provided <span className="font-normal text-muted-foreground">(optional)</span>
+                  </p>
+                  <Textarea
+                    value={solution}
+                    onChange={(event) => setSolution(event.target.value)}
+                    placeholder="What was done for the dealer / client? e.g. replaced with a new unit, repaired, refunded..."
+                    rows={2}
+                  />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <p className="text-sm font-medium">

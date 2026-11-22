@@ -358,14 +358,14 @@ export function DailyClosingReport({ day }: { day: string }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
-        <Stat label="Sales" value={formatCurrency(report.sales)} note={`${report.orders.length} order(s), ${formatCurrency(report.orderDue)} on due`} />
-        <Stat label="Money in" value={formatCurrency(report.moneyIn)} note="Paid on orders + deposits" />
+        <Stat label="Sales" value={formatCurrency(report.sales)} note={`${report.orders.length} order(s), ${formatCurrency(report.orderDue)} on credit`} />
+        <Stat label="Money in" value={formatCurrency(report.moneyIn)} note="Debit on orders + deposits" />
         <Stat label="Money out" value={formatCurrency(report.moneyOut)} note="Supplier payments + expenses" />
         <Stat label="Net" value={formatCurrency(report.moneyIn - report.moneyOut)} note={report.pending ? `${report.pending} still awaiting approval` : 'Nothing awaiting approval'} />
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-        <BreakdownCard title="Paid on orders" rows={report.orderPaid ? [['Collected with orders', report.orderPaid]] : []} total={report.orderPaid} />
+        <BreakdownCard title="Debit on orders" rows={report.orderPaid ? [['Collected with orders', report.orderPaid]] : []} total={report.orderPaid} />
         <BreakdownCard title="Deposits" rows={report.depositsByMethod} total={report.depositTotal} />
         <BreakdownCard title="Supplier payments" rows={report.paymentsByMethod} total={report.paymentTotal} />
         <BreakdownCard title="Expenses" rows={report.expensesByCategory} total={report.expenseTotal} />
@@ -384,8 +384,8 @@ export function DailyClosingReport({ day }: { day: string }) {
                   <TableHead>Dealer</TableHead>
                   <TableHead>Sold by</TableHead>
                   <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Paid</TableHead>
-                  <TableHead className="text-right">Due</TableHead>
+                  <TableHead className="text-right">Debit</TableHead>
+                  <TableHead className="text-right">Credit</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

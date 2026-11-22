@@ -13,6 +13,7 @@ import { useERP } from '@/lib/erp/provider'
 import type { ERPData, OrderDelivery, OrderRecord } from '@/lib/erp/types'
 import { formatCurrency, formatDate, formatDateTime, supplierPaymentMethodLabel, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { MonthInput } from '@/components/ui/date-input'
 
 type Tab = 'reports' | 'days' | 'delivery'
 
@@ -282,7 +283,7 @@ export default function MonthlyAuditPage() {
             <Button variant="outline" size="icon" className="h-9 w-9" title="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Input type="month" className="w-auto" value={month} max={currentMonth()} onChange={(event) => setMonth(event.target.value || currentMonth())} />
+            <MonthInput className="w-48" value={month} max={currentMonth()} onChange={(value) => setMonth(value || currentMonth())} />
             <Button
               variant="outline"
               size="icon"

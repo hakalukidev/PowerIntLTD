@@ -27,6 +27,7 @@ import { useERP } from '@/lib/erp/provider'
 import type { SupplierInput, SupplierRecord } from '@/lib/erp/types'
 import { computeSupplierPayables, escapeHtml, formatCurrency, formatDate, supplierPaymentMethodLabel, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { BLANK_SUPPLIER_PROFILE } from '@/lib/erp/defaultData'
 
 const SUPPLIER_DOCUMENT_FOLDER = 'suppliers'
 
@@ -63,50 +64,11 @@ function supplierFileSlug(name: string) {
   return name.trim().replace(/[^\w\u0980-\u09FF]+/g, '-').replace(/^-+|-+$/g, '') || 'supplier'
 }
 
-type SupplierFormState = {
-  name: string
-  company: string
-  phone: string
-  email: string
-  location: string
-  supplierType: SupplierRecord['supplierType']
-  country: string
-  lcNumber: string
-  lcStatus: SupplierRecord['lcStatus']
-  productCost: string
-  shippingCost: string
-  customsDuty: string
-  otherCost: string
-  currency: string
-  notes: string
-  suppliedProducts: string[]
-  openingDue: string
-  bankAccountName: string
-  bankAccountNumber: string
-  bankName: string
-  bankBranch: string
-  bankRoutingNumber: string
-  bankSwiftCode: string
-  mobileBankingNumber: string
-  nid: string
-  tradeLicenseNo: string
-  nomineeName: string
-  nomineeNid: string
-  chequeNumber: string
-  supplierPhotoUrl: string
-  supplierPhotoPublicId: string
-  bankDocumentUrl: string
-  bankDocumentPublicId: string
-  nidCopyUrl: string
-  nidCopyPublicId: string
-  tradeLicenseCopyUrl: string
-  tradeLicenseCopyPublicId: string
-  passportPhotoUrl: string
-  passportPhotoPublicId: string
-  signatureUrl: string
-  signaturePublicId: string
-  supplyStartDate: string
-}
+/** The money fields, held as typed text while the form is open. */
+type SupplierNumberField = 'productCost' | 'shippingCost' | 'customsDuty' | 'otherCost' | 'openingDue'
+
+/** Every editable SupplierRecord field, with the money fields as text. */
+type SupplierFormState = Omit<SupplierRecord, 'id' | 'code' | 'createdAt' | 'updatedAt' | SupplierNumberField> & Record<SupplierNumberField, string>
 
 const emptySupplierForm: SupplierFormState = {
   name: '',
@@ -126,31 +88,7 @@ const emptySupplierForm: SupplierFormState = {
   notes: '',
   suppliedProducts: [],
   openingDue: '0',
-  bankAccountName: '',
-  bankAccountNumber: '',
-  bankName: '',
-  bankBranch: '',
-  bankRoutingNumber: '',
-  bankSwiftCode: '',
-  mobileBankingNumber: '',
-  nid: '',
-  tradeLicenseNo: '',
-  nomineeName: '',
-  nomineeNid: '',
-  chequeNumber: '',
-  supplierPhotoUrl: '',
-  supplierPhotoPublicId: '',
-  bankDocumentUrl: '',
-  bankDocumentPublicId: '',
-  nidCopyUrl: '',
-  nidCopyPublicId: '',
-  tradeLicenseCopyUrl: '',
-  tradeLicenseCopyPublicId: '',
-  passportPhotoUrl: '',
-  passportPhotoPublicId: '',
-  signatureUrl: '',
-  signaturePublicId: '',
-  supplyStartDate: '',
+  ...BLANK_SUPPLIER_PROFILE,
 }
 
 export const supplierTypeLabels: Record<SupplierRecord['supplierType'], string> = {

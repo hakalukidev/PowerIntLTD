@@ -22,16 +22,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { formatReportValue, reportExportValue, REPORT_SOURCES } from '@/lib/erp/reportSources'
-import { buildUserReport, countedOrders, exportPdf, exportXlsx, formatDate, formatDealerBalance, getReadableOrderState, toArray } from '@/lib/erp/utils'
+import { buildUserReport, countedOrders, exportPdf, exportXlsx, formatDate, formatDealerBalance, getReadableOrderState, toArray, escapeHtml } from '@/lib/erp/utils'
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-}
 
 const ALL_FILTER_VALUE = '__all__'
 

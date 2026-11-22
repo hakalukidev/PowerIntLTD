@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 
 import { LOGIN_HISTORY_LIMIT, LOGIN_HISTORY_PATH, type LoginHistoryEntry } from '@/lib/firebase/password'
 import { AuthorizationError, requirePermission } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -20,9 +21,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ entries })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    return NextResponse.json({ error: 'Unable to load the login history.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to load the login history.')
   }
 }

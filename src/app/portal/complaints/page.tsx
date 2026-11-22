@@ -18,6 +18,8 @@ import { COMPLAINT_TYPE_LABELS, complaintRef } from '@/lib/erp/replacementLinks'
 import type { ComplaintType, DepositStatus } from '@/lib/erp/types'
 import { formatDate } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
+import { FieldLabel } from '@/components/ui/field-label'
 
 const STATUS: Record<DepositStatus, { label: string; style: string }> = {
   pending: { label: 'Under review', style: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
@@ -33,14 +35,6 @@ const emptyForm = {
   endCustomerAddress: '',
 }
 
-function Label({ text, optional }: { text: string; optional?: boolean }) {
-  return (
-    <p className="text-sm font-medium">
-      {text}
-      {optional ? <span className="ml-1 font-normal text-muted-foreground">(optional)</span> : <span className="ml-0.5 text-rose-500">*</span>}
-    </p>
-  )
-}
 
 /** The dealer files a product complaint straight into the office's complaint list. */
 export default function PortalComplaintsPage() {
@@ -133,7 +127,7 @@ export default function PortalComplaintsPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label text="Complaint type" />
+              <FieldLabel text="Complaint type" />
               <Select value={form.complaintType} onValueChange={(value) => set('complaintType', value as ComplaintType)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select complaint type" />
@@ -148,37 +142,26 @@ export default function PortalComplaintsPage() {
               </Select>
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label text="Products" />
+              <FieldLabel text="Products" />
               <ProductLinesEditor lines={lines} onChange={setLines} productOptions={productOptions} guarantee="optional" />
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label text="Problem" />
+              <FieldLabel text="Problem" />
               <Textarea value={form.problem} onChange={(event) => set('problem', event.target.value)} placeholder="What is wrong with the product?" rows={3} required />
             </div>
             <div className="space-y-2">
-              <Label text="Customer name" />
+              <FieldLabel text="Customer name" />
               <Input value={form.endCustomerName} onChange={(event) => set('endCustomerName', event.target.value)} required />
             </div>
             <div className="space-y-2">
-              <Label text="Customer phone no." />
+              <FieldLabel text="Customer phone no." />
               <Input type="tel" value={form.endCustomerPhone} onChange={(event) => set('endCustomerPhone', event.target.value)} placeholder="01XXXXXXXXX" required />
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label text="Customer address" optional />
+              <FieldLabel text="Customer address" optional />
               <Textarea value={form.endCustomerAddress} onChange={(event) => set('endCustomerAddress', event.target.value)} rows={2} />
             </div>
-            {feedback ? (
-              <p
-                className={cn(
-                  'rounded-lg border px-4 py-3 text-sm sm:col-span-2',
-                  feedback.tone === 'success'
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                )}
-              >
-                {feedback.text}
-              </p>
-            ) : null}
+            <FeedbackBanner feedback={feedback} className="sm:col-span-2" />
             <div className="flex justify-end sm:col-span-2">
               <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                 {saving ? 'Submitting...' : 'Submit complaint'}

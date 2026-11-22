@@ -24,15 +24,9 @@ import { formatDate, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 import { TableZoomArea } from '@/components/ui/table'
 
-export const STATUS_STYLES: Record<DepositStatus, string> = {
-  pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  approved: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  rejected: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-}
+import { STATUS_STYLES, StatusPill } from '@/components/admin/approvals/shared'
 
-export function StatusPill({ status }: { status: DepositStatus }) {
-  return <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium capitalize', STATUS_STYLES[status])}>{status}</span>
-}
+export { STATUS_STYLES, StatusPill }
 
 /** Marks a replacement given before the dealer sent the faulty product back. */
 export function PreReplacementBadge({ className }: { className?: string }) {

@@ -20,38 +20,16 @@
  *   USER_ACCOUNTS='{"u_admin":{"email":"admin@example.com","password":"..."}}' \
  *     node scripts/migrate-to-firebase-auth.mjs --apply --reclaim-emails
  */
-import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 
 import { cert, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getDatabase } from 'firebase-admin/database'
+import { adminAppOptions, loadEnvFile } from './lib/env.mjs'
 
 const APPLY = process.argv.includes('--apply')
 const RECLAIM_EMAILS = process.argv.includes('--reclaim-emails')
 
-function loadEnvFile(path) {
-  try {
-    for (const rawLine of readFileSync(path, 'utf8').split('\n')) {
-      const line = rawLine.trim()
-      if (!line || line.startsWith('#')) continue
-      const separator = line.indexOf('=')
-      if (separator === -1) continue
-      const key = line.slice(0, separator).trim()
-      if (process.env[key] !== undefined) continue
-      let value = line.slice(separator + 1).trim()
-      if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-      ) {
-        value = value.slice(1, -1)
-      }
-      process.env[key] = value
-    }
-  } catch {
-    // no .env.local - rely on the real environment
-  }
-}
 
 loadEnvFile('.env.local')
 
@@ -64,14 +42,7 @@ if (missing.length > 0) {
   process.exit(1)
 }
 
-initializeApp({
-  credential: cert({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-  }),
-  databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL,
-})
+initializeApp(adminAppOptions(cert))
 
 const auth = getAuth()
 const db = getDatabase()

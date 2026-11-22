@@ -5,7 +5,7 @@ import type { CustomerRecord, DepotRecord, ProductRecord, ZoneRecord } from '@/l
 import { dealerPrice } from '@/lib/erp/pricing'
 import { customerZoneId } from '@/lib/erp/zones'
 import { loadParty, requirePortalAccount } from '@/lib/firebase/portal'
-import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -44,10 +44,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ products: catalogue })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Portal products failed:', reason)
-    return NextResponse.json({ error: 'Unable to load products right now.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to load products right now.', 'Portal products failed:')
   }
 }

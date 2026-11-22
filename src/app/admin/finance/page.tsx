@@ -28,7 +28,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import type { ExpenseInput, OrderRecord, SupplierPaymentMethod } from '@/lib/erp/types'
 import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
-import { countedOrders, formatCurrency, formatDate, formatTableAmount, getExpenseCategories, isApprovedExpense, receivableOf, toArray } from '@/lib/erp/utils'
+import { countedOrders, formatCurrency, formatDate, formatTableAmount, getExpenseCategories, isApprovedExpense, receivableOf, toArray, escapeHtml } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 
 /** Local calendar day as `YYYY-MM-DD`. */
@@ -109,14 +109,6 @@ function inRange(value: string, range: { start: string; end: string }) {
   return Boolean(day) && day >= range.start && day <= range.end
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-}
 
 function getOrderCost(order: OrderRecord) {
   return order.items.reduce((sum, item) => sum + item.purchasePrice * item.quantity, 0)

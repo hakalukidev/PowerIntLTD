@@ -7,6 +7,7 @@ import { resolveRoles } from '@/lib/erp/roles'
 import { normalizePhone } from '@/lib/erp/utils'
 import type { RoleRecord, UserRecord, ZoneRecord } from '@/lib/erp/types'
 import { subZoneKeyFor, teamUserIds, zoneSubZones } from '@/lib/erp/zones'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -26,15 +27,6 @@ type UserPayload = {
 
 function normalizeLookup(value: unknown) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
-}
-
-function fail(reason: unknown) {
-  if (reason instanceof AuthorizationError) {
-    return NextResponse.json({ error: reason.message }, { status: reason.status })
-  }
-
-  const message = reason instanceof Error ? reason.message : 'Something went wrong.'
-  return NextResponse.json({ error: message }, { status: 400 })
 }
 
 /** Rejects a login ID, phone, or email that another account already uses. */
@@ -199,7 +191,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ user })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -274,7 +266,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ user })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -318,7 +310,7 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ user })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -353,6 +345,6 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }

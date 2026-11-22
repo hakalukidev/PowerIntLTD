@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { partyKey, PORTAL_MESSAGES_PATH, requirePortalAccount } from '@/lib/firebase/portal'
-import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -21,10 +21,6 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ ok: true })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Portal message update failed:', reason)
-    return NextResponse.json({ error: 'Unable to update messages right now.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to update messages right now.', 'Portal message update failed:')
   }
 }

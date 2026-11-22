@@ -25,6 +25,7 @@ import {
   userRoleIds,
 } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
 
 type Tab = 'daily' | 'monthly'
 
@@ -163,18 +164,7 @@ export default function AttendancePage() {
           <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search employee, designation, zone..." className="w-full sm:w-72" />
         </div>
 
-        {feedback ? (
-          <p
-            className={cn(
-              'rounded-lg border px-4 py-3 text-sm',
-              feedback.tone === 'success'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-            )}
-          >
-            {feedback.text}
-          </p>
-        ) : null}
+        <FeedbackBanner feedback={feedback} />
 
         {tab === 'daily' ? (
           <Card>

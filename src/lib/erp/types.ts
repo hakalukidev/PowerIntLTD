@@ -490,7 +490,8 @@ export type DeliveryDetailsInput = DeliveryPostInput & {
   note: string
 }
 
-export type PurchaseRecord = {
+/** The product, supplier and cost a purchase and its request both carry. */
+type PurchaseLine = {
   id: string
   productId: string
   productName: string
@@ -500,6 +501,9 @@ export type PurchaseRecord = {
   unitCost: number
   currency: string
   total: number
+}
+
+export type PurchaseRecord = PurchaseLine & {
   status: 'pending' | 'received'
   /** Product stock just before and after this purchase was received; missing on older purchases. */
   stockBefore?: number
@@ -513,16 +517,7 @@ export type PurchaseRecord = {
 }
 
 /** A stock-in from the Receive purchase form. Stock and the supplier's balance only change once it gets final approval. */
-export type PurchaseRequestRecord = {
-  id: string
-  productId: string
-  productName: string
-  supplierId: string
-  supplierName: string
-  quantity: number
-  unitCost: number
-  currency: string
-  total: number
+export type PurchaseRequestRecord = PurchaseLine & TwoStageSubmission & {
   /** The received date entered on the form; the purchase is posted on this date. */
   date: string
   /**
@@ -530,15 +525,6 @@ export type PurchaseRequestRecord = {
    * before stock was kept per warehouse: those go into the product's main warehouse.
    */
   allocations?: WarehouseQty[]
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   /** The purchase created on approval. */
   purchaseId?: string
   createdAt: string
@@ -553,16 +539,7 @@ export type WarehouseQty = {
 }
 
 /** Who submitted, authorized and approved a stock transfer or adjustment. */
-type StockRequestApproval = {
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
+type StockRequestApproval = TwoStageSubmission & {
   createdAt: string
   updatedAt: string
 }
@@ -864,7 +841,7 @@ export type OrderCancellationAction = 'cancel' | 'reinstate'
  * waits for the Authorizer and the Chairman. Final approval moves the order to `toStatus`, writes
  * the reversing (or restoring) ledger line and gives back (or holds again) its stock, together.
  */
-export type OrderCancellationRequestRecord = {
+export type OrderCancellationRequestRecord = TwoStageSubmission & {
   id: string
   action: OrderCancellationAction
   orderId: string
@@ -877,16 +854,7 @@ export type OrderCancellationRequestRecord = {
   amount: number
   /** Paid on the order; it stays on the sheet, so after a cancellation it is the dealer's advance. */
   paid: number
-  status: DepositStatus
   zoneId?: string
-  submittedById: string
-  submittedByName: string
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   /** The ledger line written on final approval; missing when none was needed. */
   entryId?: string
   createdAt: string
@@ -895,11 +863,29 @@ export type OrderCancellationRequestRecord = {
 
 export type DepositStatus = 'pending' | 'approved' | 'rejected'
 
+/** Who submitted a record for approval, and who gave it the final review. */
+export type ReviewedSubmission = {
+  status: DepositStatus
+  submittedById: string
+  submittedByName: string
+  reviewedById?: string
+  reviewedByName?: string
+  reviewedAt?: string
+}
+
+/** A submission checked in two stages: the Authorizer first, then the Chairman. */
+export type TwoStageSubmission = ReviewedSubmission & {
+  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
+  authorizedById?: string
+  authorizedByName?: string
+  authorizedAt?: string
+}
+
 /**
  * A ledger entry a zone in charge made for a client of their zone. It goes to the zone's
  * Authorizer, then the Chairman, and only lands on the client's sheet once approved.
  */
-export type LedgerEntryRequestRecord = {
+export type LedgerEntryRequestRecord = TwoStageSubmission & {
   id: string
   customerId: string
   customerName: string
@@ -909,18 +895,8 @@ export type LedgerEntryRequestRecord = {
   unitPrice: number
   debit: number
   credit: number
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
   /** The dealer's zone when it was submitted, so it goes to that zone's Authorizer. */
   zoneId?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   /** The ledger entry written on approval. */
   entryId?: string
   createdAt: string
@@ -937,7 +913,7 @@ export type SubmissionEdit = {
 }
 
 /** An order from the order form. Nothing touches stock or the dealer's due until an admin approves it and the order is created. */
-export type OrderRequestRecord = {
+export type OrderRequestRecord = TwoStageSubmission & {
   id: string
   customerId: string
   customerName: string
@@ -960,19 +936,9 @@ export type OrderRequestRecord = {
   overCreditLimit: boolean
   /** Credit or cash sale; missing on requests from before it was asked, which were credit. */
   saleType?: SaleType
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
   submittedByRole: string
-  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
   /** The dealer's zone when it was submitted, so it goes to that zone's Authorizer. */
   zoneId?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   /** The order created on approval. */
   orderId?: string
   edits?: SubmissionEdit[]
@@ -1022,7 +988,7 @@ export type ChangeRequestAction = 'create' | 'update' | 'delete'
  * A change to a dealer, supplier, credit sheet entry or expense. Nothing changes until the
  * Authorizer accepts it and the Chairman gives final approval; that applies the change as requested.
  */
-export type ChangeRequestRecord = {
+export type ChangeRequestRecord = TwoStageSubmission & {
   id: string
   kind: ChangeRequestKind
   action: ChangeRequestAction
@@ -1032,16 +998,6 @@ export type ChangeRequestRecord = {
   targetName: string
   /** The input the change is applied with; absent for a delete. */
   input?: CustomerInput | SupplierInput | CreditLedgerEntryInput | ExpenseInput
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -1069,7 +1025,7 @@ export type AuditEntryRecord = {
 }
 
 /** A dealer payment entered by staff; it only lowers the dealer's due once an admin approves it. */
-export type DepositRecord = {
+export type DepositRecord = TwoStageSubmission & {
   id: string
   customerId: string
   customerName: string
@@ -1077,18 +1033,8 @@ export type DepositRecord = {
   amount: number
   method: string
   note: string
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
   /** The dealer's zone when it was submitted, so it goes to that zone's Authorizer. */
   zoneId?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   /** The credit-sheet entry its approval created. */
   entryId?: string
   edits?: SubmissionEdit[]
@@ -1132,7 +1078,7 @@ export type ReturnComment = {
 }
 
 /** A product complaint raised by an SR or customer; an admin approves it before service work starts. */
-export type ComplaintRecord = {
+export type ComplaintRecord = ReviewedSubmission & {
   id: string
   /** Older complaints have no type; they are treated as product return / replacement. */
   complaintType?: ComplaintType
@@ -1148,9 +1094,6 @@ export type ComplaintRecord = {
   endCustomerName: string
   endCustomerPhone: string
   endCustomerAddress: string
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
   /** `portal` when the dealer filed it themselves from the dealer portal. */
   source?: 'portal'
   /** The replacement given against this complaint, kept in step by the Replacement Form. */
@@ -1158,9 +1101,6 @@ export type ComplaintRecord = {
   replacementStatus?: DepositStatus
   /** True when that replacement was a pre-replacement (given before the faulty product came back). */
   preReplacement?: boolean
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -1176,7 +1116,7 @@ export type ComplaintInput = {
 }
 
 /** A comment written for a dealer; an admin authorizes it before it counts as official. */
-export type CommentRecord = {
+export type CommentRecord = ReviewedSubmission & {
   id: string
   /** Running number, e.g. CM-0001, shown on the printout. */
   commentNo: string
@@ -1184,12 +1124,6 @@ export type CommentRecord = {
   customerName: string
   subject: string
   comment: string
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   reviewNote?: string
   createdAt: string
   updatedAt: string
@@ -1202,7 +1136,7 @@ export type CommentInput = {
 }
 
 /** A replacement request raised by an SR for a dealer's faulty product; an admin approves it before the swap. */
-export type ReplacementRecord = {
+export type ReplacementRecord = ReviewedSubmission & {
   id: string
   /** Every product replaced. Older replacements have only the top-level product. */
   items?: ProductLine[]
@@ -1226,12 +1160,6 @@ export type ReplacementRecord = {
   preReplacement?: boolean
   /** Per product id: a note about the faulty pieces still to come back. */
   returnComments?: Record<string, ReturnComment>
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -1248,7 +1176,7 @@ export type ReplacementInput = {
 }
 
 /** A replaced product the dealer sends back; an admin approves the return. */
-export type ReplacementReturnRecord = {
+export type ReplacementReturnRecord = ReviewedSubmission & {
   id: string
   /** The approved replacement these faulty products are coming back against. */
   replacementId?: string
@@ -1266,12 +1194,6 @@ export type ReplacementReturnRecord = {
   courierName?: string
   /** Courier receipt / parcel booking slip photos, added after final approval as proof of shipment. Keyed by id. */
   courierImages?: Record<string, CourierImageRecord>
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -1434,7 +1356,7 @@ export type BankAccountInput = {
 export type SupplierPaymentMethod = 'bank' | 'cash' | 'goods'
 
 /** A payment to a supplier entered by staff; it counts as paid only once an admin approves it. */
-export type SupplierPaymentRecord = {
+export type SupplierPaymentRecord = TwoStageSubmission & {
   id: string
   supplierId: string
   supplierName: string
@@ -1466,16 +1388,6 @@ export type SupplierPaymentRecord = {
   /** Goods only: where the goods are sent and the receiver's phone. */
   deliveryAddress?: string
   receiverPhone?: string
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  /** Set once the Authorizer accepts it; the Chairman gives the final approval after that. */
-  authorizedById?: string
-  authorizedByName?: string
-  authorizedAt?: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   edits?: SubmissionEdit[]
   createdAt: string
   updatedAt: string
@@ -2124,23 +2036,17 @@ export type EmployeeAdvanceRecord = {
  * amount (it may be less than asked); the approved amount is then given as an advance and
  * comes off that month's pay.
  */
-export type AdvanceRequestRecord = {
+export type AdvanceRequestRecord = ReviewedSubmission & {
   id: string
   employeeId: string
   employeeName: string
   amount: number
   reason: string
-  status: DepositStatus
   approvedAmount?: number
   /** The advance the approval created. */
   advanceId?: string
   method?: string
   reviewNote?: string
-  submittedById: string
-  submittedByName: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -2363,7 +2269,7 @@ export type BusinessInput = {
  */
 export type BusinessEntryKind = 'capital' | 'stock_purchase' | 'sale' | 'deposit' | 'payment' | 'expense' | 'withdrawal' | 'stock_adjustment'
 
-export type BusinessEntryRecord = {
+export type BusinessEntryRecord = ReviewedSubmission & {
   id: string
   businessId: string
   businessName: string
@@ -2375,12 +2281,6 @@ export type BusinessEntryRecord = {
   stockValue: number
   party: string
   particulars: string
-  status: DepositStatus
-  submittedById: string
-  submittedByName: string
-  reviewedById?: string
-  reviewedByName?: string
-  reviewedAt?: string
   createdAt: string
   updatedAt: string
 }

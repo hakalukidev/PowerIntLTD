@@ -17,7 +17,7 @@ import {
 import { AdminShell } from './AdminShell'
 import { OrderItemsPanel, OrderProgressChip } from './sales/OrderItemsPanel'
 import { OrderStatusBadge, OrderStatusesDialog } from './sales/OrderStatusesDialog'
-import { buildSalesDocumentHtml, escapeHtml, printSalesDocument, type SalesDocument } from './sales/salesDocument'
+import { buildSalesDocumentHtml, printSalesDocument, type SalesDocument } from './sales/salesDocument'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,6 +47,7 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import type { CustomerRecord, OrderRecord, SaleType, ZoneRecord } from '@/lib/erp/types'
 import { cn } from '@/lib/utils'
 import {
+  escapeHtml,
   exportXlsx,
   formatCurrency,
   formatDate,

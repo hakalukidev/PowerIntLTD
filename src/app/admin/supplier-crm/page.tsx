@@ -1,12 +1,13 @@
 "use client"
 
 import { useMemo, useState } from 'react'
-import { Edit, Landmark, MapPin, Phone, Plus, Search, Trash2 } from 'lucide-react'
+import { Landmark, MapPin, Phone, Plus, Search } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { EditDeleteButtons } from '@/components/admin/EditDeleteButtons'
+import { MetricCards } from '@/components/admin/MetricCards'
+import { useSupplierEditor } from '@/components/admin/suppliers/useSupplierEditor'
 import {
-  SupplierDetailsDialog,
-  SupplierFormDialog,
   supplierTypeLabels,
   typeToneClass,
 } from '@/components/admin/suppliers/SupplierDialogs'
@@ -55,7 +56,7 @@ function hasBankDetails(supplier: SupplierRecord) {
 }
 
 export default function SupplierCrmPage() {
-  const { data, deleteSupplier, hasPermission, changesNeedApproval } = useERP()
+  const { data, hasPermission } = useERP()
   const canCreate = hasPermission('suppliers.create')
   const canEdit = hasPermission('suppliers.edit')
   const canDelete = hasPermission('suppliers.delete')
@@ -70,12 +71,7 @@ export default function SupplierCrmPage() {
   const [profileFilter, setProfileFilter] = useState<'all' | 'complete' | 'incomplete'>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingSupplier, setEditingSupplier] = useState<SupplierRecord | null>(null)
-  const [formKey, setFormKey] = useState(0)
-  const [viewingSupplierId, setViewingSupplierId] = useState<string | null>(null)
-  const viewingSupplier = viewingSupplierId ? (data?.suppliers[viewingSupplierId] ?? null) : null
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const { feedback, setViewingSupplierId, openCreateDialog, openEditDialog, handleDelete, dialogs } = useSupplierEditor()
 
   const rows = useMemo(() => {
     return suppliers
@@ -137,39 +133,12 @@ export default function SupplierCrmPage() {
     [rows, suppliers.length]
   )
 
-  function openCreateDialog() {
-    setEditingSupplier(null)
-    setFormKey((key) => key + 1)
-    setFeedback(null)
-    setDialogOpen(true)
-  }
-
-  function openEditDialog(supplier: SupplierRecord) {
-    setEditingSupplier(supplier)
-    setFormKey((key) => key + 1)
-    setFeedback(null)
-    setViewingSupplierId(null)
-    setDialogOpen(true)
-  }
-
-  async function handleDelete(supplier: SupplierRecord) {
-    setFeedback(null)
-
-    try {
-      await deleteSupplier(supplier.id)
-      setFeedback(
-        changesNeedApproval ? `Deleting ${supplier.name} was sent for approval (Authorizer, then Chairman).` : `${supplier.name} removed from supplier list.`
-      )
-    } catch (reason) {
-      setFeedback(reason instanceof Error ? reason.message : 'Unable to delete supplier.')
-    }
-  }
 
   return (
     <AdminShell active="Suppliers (CRM)">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          {[
+        <MetricCards
+          metrics={[
             ['Product value taken', formatCurrency(metrics.purchaseTotal, currency), 'Total of all purchases'],
             ['Pieces taken', pcs(metrics.purchaseQuantity), 'Products received from suppliers'],
             ['Pieces paid off', pcs(metrics.paidQuantity), 'Covered by approved payments'],
@@ -178,16 +147,8 @@ export default function SupplierCrmPage() {
             ['Pieces still unpaid', pcs(metrics.unpaidQuantity), 'Pieces taken - pieces paid off'],
             ['Suppliers', metrics.total.toLocaleString('en-BD'), 'Supplier profiles'],
             ['Complete profiles', `${metrics.complete} / ${metrics.total}`, 'Bank details and all documents'],
-          ].map(([label, value, note]) => (
-            <Card key={label} className="border-border/70 shadow-sm">
-              <CardContent className="p-4 sm:p-5">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{value}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          ]}
+        />
 
         {feedback ? (
           <Card className="border-border/70 bg-primary/5 shadow-sm">
@@ -363,23 +324,7 @@ export default function SupplierCrmPage() {
                         </TableCell>
                         <TableCell onClick={(event) => event.stopPropagation()}>
                           <div className="flex justify-end gap-2">
-                            {canEdit ? (
-                              <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditDialog(supplier)} aria-label={`Edit ${supplier.name}`}>
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                            ) : null}
-                            {canDelete ? (
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                className="h-9 w-9 text-destructive hover:text-destructive"
-                                onClick={() => void handleDelete(supplier)}
-                                disabled={hasHistory}
-                                aria-label={`Delete ${supplier.name}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            ) : null}
+                            <EditDeleteButtons name={supplier.name} onEdit={canEdit ? () => openEditDialog(supplier) : undefined} onDelete={canDelete ? () => void handleDelete(supplier) : undefined} deleteDisabled={hasHistory} />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -401,12 +346,7 @@ export default function SupplierCrmPage() {
         <SupplierReturnSheet onOpenSupplier={setViewingSupplierId} />
       </div>
 
-      <SupplierFormDialog key={formKey} open={dialogOpen} onOpenChange={setDialogOpen} supplier={editingSupplier} onSaved={setFeedback} />
-      <SupplierDetailsDialog
-        supplier={viewingSupplier}
-        onOpenChange={(open) => (open ? null : setViewingSupplierId(null))}
-        onEdit={canEdit ? openEditDialog : () => undefined}
-      />
+      {dialogs}
     </AdminShell>
   )
 }

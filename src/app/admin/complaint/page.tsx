@@ -37,15 +37,11 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { formatDate, partyCode, sortByCreatedAtDesc, toArray, userRoleIds } from '@/lib/erp/utils'
 import { customerZoneName } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
+import { FieldLabel } from '@/components/ui/field-label'
+import { toProductOptions } from '@/components/admin/comboOptions'
+import { StatusFilterSelect } from '@/components/admin/approvals/shared'
 
-function Label({ text, optional }: { text: string; optional?: boolean }) {
-  return (
-    <p className="text-sm font-medium">
-      {text}
-      {optional ? <span className="ml-1 font-normal text-muted-foreground">(optional)</span> : <span className="ml-0.5 text-rose-500">*</span>}
-    </p>
-  )
-}
 
 export default function ComplaintPage() {
   const { data, currentUser, submitComplaint, reviewComplaint, hasPermission } = useERP()
@@ -77,10 +73,7 @@ export default function ComplaintPage() {
     [sortedCustomers]
   )
   const productOptions = useMemo<ComboboxOption[]>(
-    () =>
-      toArray(data?.products)
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: item.name, sublabel: [item.brand, item.sku].filter(Boolean).join(' · ') })),
+    () => toProductOptions(toArray(data?.products)),
     [data?.products]
   )
 
@@ -160,15 +153,15 @@ export default function ComplaintPage() {
             <CardContent>
               <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label text="Dealer name" />
+                  <FieldLabel text="Dealer name" />
                   <Combobox options={nameOptions} value={customerId} onChange={setCustomerId} placeholder="Select dealer" searchPlaceholder="Search name or phone..." />
                 </div>
                 <div className="space-y-2">
-                  <Label text="Dealer ID" />
+                  <FieldLabel text="Dealer ID" />
                   <Combobox options={idOptions} value={customerId} onChange={setCustomerId} placeholder="Select ID" searchPlaceholder="Search ID..." />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Complaint type" />
+                  <FieldLabel text="Complaint type" />
                   <Select value={complaintType} onValueChange={(value) => setComplaintType(value as ComplaintType)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select complaint type" />
@@ -186,38 +179,27 @@ export default function ComplaintPage() {
                   ) : null}
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Products" />
+                  <FieldLabel text="Products" />
                   <ProductLinesEditor lines={lines} onChange={setLines} productOptions={productOptions} guarantee="optional" />
                   {duplicate ? <p className="text-xs text-rose-600 dark:text-rose-400">{duplicate.message}</p> : null}
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Problem" />
+                  <FieldLabel text="Problem" />
                   <Textarea value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="What is wrong with the product?" rows={3} required />
                 </div>
                 <div className="space-y-2">
-                  <Label text="Customer name" />
+                  <FieldLabel text="Customer name" />
                   <Input value={endCustomerName} onChange={(event) => setEndCustomerName(event.target.value)} required />
                 </div>
                 <div className="space-y-2">
-                  <Label text="Customer phone no." />
+                  <FieldLabel text="Customer phone no." />
                   <Input type="tel" value={endCustomerPhone} onChange={(event) => setEndCustomerPhone(event.target.value)} placeholder="01XXXXXXXXX" required />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Customer address" optional />
+                  <FieldLabel text="Customer address" optional />
                   <Textarea value={endCustomerAddress} onChange={(event) => setEndCustomerAddress(event.target.value)} rows={2} />
                 </div>
-                {feedback ? (
-                  <p
-                    className={cn(
-                      'rounded-lg border px-4 py-3 text-sm sm:col-span-2',
-                      feedback.tone === 'success'
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                    )}
-                  >
-                    {feedback.text}
-                  </p>
-                ) : null}
+                <FeedbackBanner feedback={feedback} className="sm:col-span-2" />
                 <div className="flex justify-end sm:col-span-2">
                   <Button type="submit" disabled={isSaving} className="w-full sm:w-auto">
                     {isSaving ? 'Submitting...' : 'Submit for approval'}
@@ -272,17 +254,7 @@ export default function ComplaintPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle>Complaints</CardTitle>
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as DepositStatus | 'all')}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="all">All</SelectItem>
-              </SelectContent>
-            </Select>
+            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} />
           </CardHeader>
           <CardContent className="overflow-x-auto">
             {visibleComplaints.length === 0 ? (

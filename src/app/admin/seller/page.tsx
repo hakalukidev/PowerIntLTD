@@ -1,9 +1,10 @@
 "use client"
 
 import { useMemo, useState, type FormEvent } from 'react'
-import { Edit, MapPin, Phone, Plus, Search, Trash2 } from 'lucide-react'
+import { MapPin, Phone, Plus, Search, Trash2 } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { EditDeleteButtons } from '@/components/admin/EditDeleteButtons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -335,19 +336,7 @@ function SellerListPageContent() {
                           <Button variant="outline" className="h-9 rounded-lg px-3 text-xs" onClick={() => openTransactionDialog(seller.id)}>
                             Add entry
                           </Button>
-                          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditDialog(seller)} aria-label={`Edit ${seller.name}`}>
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-9 w-9 text-destructive hover:text-destructive"
-                            onClick={() => void handleDelete(seller)}
-                            disabled={hasTransactions}
-                            aria-label={`Delete ${seller.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <EditDeleteButtons name={seller.name} onEdit={() => openEditDialog(seller)} onDelete={() => void handleDelete(seller)} deleteDisabled={hasTransactions} />
                         </div>
                       </TableCell>
                     </TableRow>

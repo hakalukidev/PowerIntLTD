@@ -1,6 +1,6 @@
 import type { CustomerRecord, OrderRecord, SettingsRecord, ZoneRecord } from '@/lib/erp/types'
 import { SALE_TYPE_LABELS, saleTypeOf } from '@/lib/erp/pricing'
-import { formatCurrency, formatDate, formatDealerBalance } from '@/lib/erp/utils'
+import { formatCurrency, formatDate, formatDealerBalance, escapeHtml } from '@/lib/erp/utils'
 import { resolveCustomerZone } from '@/lib/erp/zones'
 
 /** Who collects an order's due; shared by the Order Form and the order approval summary. */
@@ -27,14 +27,6 @@ export type SalesDocumentContext = {
   cancelledOn?: string
 }
 
-export function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-}
 
 /** The printable quotation or invoice page. */
 export function buildSalesDocumentHtml(

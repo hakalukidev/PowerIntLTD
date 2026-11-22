@@ -6,6 +6,7 @@ import { getAdminAuth, getAdminDatabase } from '@/lib/firebase/admin'
 import { InvalidCredentialsError, recordLogin, requestOrigin, verifyPassword, type LoginHistoryEntry } from '@/lib/firebase/password'
 import { PORTAL_ACCOUNTS_PATH } from '@/lib/firebase/portal'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -83,10 +84,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ token })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Sign-in failed:', reason)
-    return NextResponse.json({ error: 'Sign-in is unavailable right now. Please try again shortly.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Sign-in is unavailable right now. Please try again shortly.', 'Sign-in failed:')
   }
 }

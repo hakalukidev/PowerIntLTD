@@ -7,6 +7,7 @@ import { getAdminAuth } from '@/lib/firebase/admin'
 import { isPartyKind, loadParty, PORTAL_ACCOUNTS_PATH } from '@/lib/firebase/portal'
 import { readPortalPassword, removePortalPassword, savePortalPassword } from '@/lib/firebase/portalCredentials'
 import { AuthorizationError, callerPermissions, requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -15,14 +16,6 @@ type Database = Awaited<ReturnType<typeof requireSignedIn>>['db']
 /** Dealer logins are managed by whoever may edit dealers; supplier logins by whoever may edit suppliers. */
 const EDIT_PERMISSION: Record<PortalPartyKind, string> = { customer: 'customers.edit', supplier: 'suppliers.edit' }
 const VIEW_PERMISSION: Record<PortalPartyKind, string> = { customer: 'customers.view', supplier: 'suppliers.view' }
-
-function fail(reason: unknown) {
-  if (reason instanceof AuthorizationError) {
-    return NextResponse.json({ error: reason.message }, { status: reason.status })
-  }
-  const message = reason instanceof Error ? reason.message : 'Something went wrong.'
-  return NextResponse.json({ error: message }, { status: 400 })
-}
 
 async function assertPortalPermission(signedIn: Awaited<ReturnType<typeof requireSignedIn>>, kind: PortalPartyKind, level: 'view' | 'edit') {
   const permissions = await callerPermissions(signedIn.db, signedIn.caller)
@@ -72,7 +65,7 @@ export async function GET(request: Request) {
     const accounts = Object.values(await readAccounts(db)).filter((account) => permissions.includes(VIEW_PERMISSION[account.partyKind]))
     return NextResponse.json({ accounts })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -136,7 +129,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ account })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -183,7 +176,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ account })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -207,6 +200,6 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }

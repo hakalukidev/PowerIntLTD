@@ -13,6 +13,7 @@ import {
   requirePortalAccount,
 } from '@/lib/firebase/portal'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -53,10 +54,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json(overview)
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Portal overview failed:', reason)
-    return NextResponse.json({ error: 'Unable to load your account right now.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to load your account right now.', 'Portal overview failed:')
   }
 }

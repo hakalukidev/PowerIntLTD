@@ -15,6 +15,7 @@ import { buildReplacementSheet, type ReplacementSheetRow } from '@/lib/erp/ledge
 import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { escapeHtml, formatDate, partyCode, toArray } from '@/lib/erp/utils'
+import { toDealerOptions } from '@/components/admin/comboOptions'
 
 const ALL = ''
 
@@ -45,9 +46,7 @@ export default function ReplacementSheetPage() {
   const dealerOptions = useMemo<ComboboxOption[]>(
     () => [
       { value: ALL, label: 'All dealers' },
-      ...[...customers]
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: `${item.name} (${partyCode(item)})`, sublabel: item.phone })),
+      ...toDealerOptions(customers),
     ],
     [customers]
   )

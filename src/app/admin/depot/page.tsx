@@ -18,6 +18,7 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { formatCurrency, formatDealerBalance, partyCode, receivableOf, toArray, userRoleIds } from '@/lib/erp/utils'
 import { customerZoneName } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
 
 type Feedback = { tone: 'success' | 'error'; text: string }
 
@@ -118,18 +119,7 @@ export default function DepotPage() {
   return (
     <AdminShell active="Depot">
       <div className="space-y-6">
-        {feedback ? (
-          <p
-            className={cn(
-              'rounded-lg border px-4 py-3 text-sm',
-              feedback.tone === 'success'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-            )}
-          >
-            {feedback.text}
-          </p>
-        ) : null}
+        <FeedbackBanner feedback={feedback} />
 
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">

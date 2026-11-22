@@ -1,14 +1,15 @@
 "use client"
 
 import { useMemo, useState } from 'react'
-import { Check, Edit, FileText, Landmark, MapPin, Package, Phone, Plus, Search, Ship, Trash2 } from 'lucide-react'
+import { Check, FileText, Landmark, MapPin, Package, Phone, Plus, Search, Ship } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { EditDeleteButtons } from '@/components/admin/EditDeleteButtons'
+import { MetricCards } from '@/components/admin/MetricCards'
+import { useSupplierEditor } from '@/components/admin/suppliers/useSupplierEditor'
 import {
   lcStatusLabels,
   lcToneClass,
-  SupplierDetailsDialog,
-  SupplierFormDialog,
   supplierTypeLabels,
   typeToneClass,
 } from '@/components/admin/suppliers/SupplierDialogs'
@@ -59,7 +60,7 @@ const MAX_PRODUCT_MATCHES = 6
 const SHOW_LC_STATUS_COLUMN = false
 
 export default function SuppliersPage() {
-  const { data, saveSupplier, deleteSupplier, changesNeedApproval, hasPermission } = useERP()
+  const { data, saveSupplier, changesNeedApproval, hasPermission } = useERP()
   const canCreate = hasPermission('suppliers.create')
   const canEdit = hasPermission('suppliers.edit')
   const canDelete = hasPermission('suppliers.delete')
@@ -71,12 +72,7 @@ export default function SuppliersPage() {
   const documentCounts = useMemo(() => computeSupplierDocumentCounts(data), [data])
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<SupplierRecord['supplierType'] | 'all'>('all')
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingSupplier, setEditingSupplier] = useState<SupplierRecord | null>(null)
-  const [formKey, setFormKey] = useState(0)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const [viewingSupplierId, setViewingSupplierId] = useState<string | null>(null)
-  const viewingSupplier = viewingSupplierId ? (data?.suppliers[viewingSupplierId] ?? null) : null
+  const { feedback, setFeedback, setViewingSupplierId, openCreateDialog, openEditDialog, handleDelete, dialogs } = useSupplierEditor()
 
   const supplierRows = useMemo(() => {
     return suppliers
@@ -226,33 +222,6 @@ export default function SuppliersPage() {
   }, [suppliers])
 
 
-  function openCreateDialog() {
-    setEditingSupplier(null)
-    setFormKey((key) => key + 1)
-    setFeedback(null)
-    setDialogOpen(true)
-  }
-
-  function openEditDialog(supplier: SupplierRecord) {
-    setEditingSupplier(supplier)
-    setFormKey((key) => key + 1)
-    setFeedback(null)
-    setViewingSupplierId(null)
-    setDialogOpen(true)
-  }
-
-  async function handleDelete(supplier: SupplierRecord) {
-    setFeedback(null)
-
-    try {
-      await deleteSupplier(supplier.id)
-      setFeedback(
-        changesNeedApproval ? `Deleting ${supplier.name} was sent for approval (Authorizer, then Chairman).` : `${supplier.name} removed from supplier list.`
-      )
-    } catch (reason) {
-      setFeedback(reason instanceof Error ? reason.message : 'Unable to delete supplier.')
-    }
-  }
 
   async function handleLcStatusChange(supplier: SupplierRecord, lcStatus: SupplierRecord['lcStatus']) {
     if (supplier.lcStatus === lcStatus) {
@@ -298,22 +267,14 @@ export default function SuppliersPage() {
   return (
     <AdminShell active="Suppliers & Imports">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          {[
+        <MetricCards
+          metrics={[
             ['Suppliers', metrics.suppliers.toLocaleString('en-BD'), 'Local, foreign, and importers'],
             ['Import partners', metrics.importPartners.toLocaleString('en-BD'), 'Foreign suppliers and importers'],
             ['Landed cost', formatCurrency(metrics.landedCost, currency), 'Product + shipping + duty + other'],
             ['Import charges', formatCurrency(metrics.importCharges, currency), 'Shipping, customs, and handling'],
-          ].map(([label, value, note]) => (
-            <Card key={label} className="border-border/70 shadow-sm">
-              <CardContent className="p-4 sm:p-5">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{value}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          ]}
+        />
 
         {feedback ? (
           <Card className="border-border/70 bg-primary/5 shadow-sm">
@@ -548,23 +509,7 @@ export default function SuppliersPage() {
                       </TableCell>
                       <TableCell onClick={(event) => event.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          {canEdit ? (
-                            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditDialog(supplier)} aria-label={`Edit ${supplier.name}`}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="h-9 w-9 text-destructive hover:text-destructive"
-                              onClick={() => void handleDelete(supplier)}
-                              disabled={hasHistory}
-                              aria-label={`Delete ${supplier.name}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          ) : null}
+                          <EditDeleteButtons name={supplier.name} onEdit={canEdit ? () => openEditDialog(supplier) : undefined} onDelete={canDelete ? () => void handleDelete(supplier) : undefined} deleteDisabled={hasHistory} />
                         </div>
                       </TableCell>
                     </TableRow>
@@ -583,18 +528,7 @@ export default function SuppliersPage() {
         </Card>
       </div>
 
-      <SupplierFormDialog
-        key={formKey}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        supplier={editingSupplier}
-        onSaved={setFeedback}
-      />
-      <SupplierDetailsDialog
-        supplier={viewingSupplier}
-        onOpenChange={(open) => (open ? null : setViewingSupplierId(null))}
-        onEdit={canEdit ? openEditDialog : () => undefined}
-      />
+      {dialogs}
     </AdminShell>
   )
 }

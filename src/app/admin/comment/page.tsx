@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { useERP } from '@/lib/erp/provider'
@@ -18,6 +17,9 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { escapeHtml, formatDate, partyCode, sortByCreatedAtDesc, toArray, userRoleIds } from '@/lib/erp/utils'
 import { customerZoneName } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
+import { FieldLabel } from '@/components/ui/field-label'
+import { StatusFilterSelect } from '@/components/admin/approvals/shared'
 
 const STATUS_STYLES: Record<DepositStatus, string> = {
   pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
@@ -31,14 +33,6 @@ const STATUS_LABELS: Record<DepositStatus, string> = {
   rejected: 'Rejected',
 }
 
-function Label({ text, optional }: { text: string; optional?: boolean }) {
-  return (
-    <p className="text-sm font-medium">
-      {text}
-      {optional ? <span className="ml-1 font-normal text-muted-foreground">(optional)</span> : <span className="ml-0.5 text-rose-500">*</span>}
-    </p>
-  )
-}
 
 export default function CommentPage() {
   const { data, currentUser, submitComment, reviewComment } = useERP()
@@ -163,33 +157,22 @@ export default function CommentPage() {
             <CardContent>
               <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label text="Dealer name" />
+                  <FieldLabel text="Dealer name" />
                   <Combobox options={nameOptions} value={customerId} onChange={setCustomerId} placeholder="Select dealer" searchPlaceholder="Search name or phone..." />
                 </div>
                 <div className="space-y-2">
-                  <Label text="Dealer ID" />
+                  <FieldLabel text="Dealer ID" />
                   <Combobox options={idOptions} value={customerId} onChange={setCustomerId} placeholder="Select ID" searchPlaceholder="Search ID..." />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Subject" />
+                  <FieldLabel text="Subject" />
                   <Input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="What is this comment about?" required />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label text="Comment" />
+                  <FieldLabel text="Comment" />
                   <Textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={5} required />
                 </div>
-                {feedback ? (
-                  <p
-                    className={cn(
-                      'rounded-lg border px-4 py-3 text-sm sm:col-span-2',
-                      feedback.tone === 'success'
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                    )}
-                  >
-                    {feedback.text}
-                  </p>
-                ) : null}
+                <FeedbackBanner feedback={feedback} className="sm:col-span-2" />
                 <div className="flex justify-end sm:col-span-2">
                   <Button type="submit" disabled={isSaving} className="w-full sm:w-auto">
                     {isSaving ? 'Submitting...' : 'Submit for authorization'}
@@ -242,17 +225,7 @@ export default function CommentPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle>Comments</CardTitle>
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as DepositStatus | 'all')}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Authorized</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="all">All</SelectItem>
-              </SelectContent>
-            </Select>
+            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} approvedLabel="Authorized" />
           </CardHeader>
           <CardContent className="overflow-x-auto">
             {visibleComments.length === 0 ? (

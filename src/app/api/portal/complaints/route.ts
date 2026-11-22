@@ -6,18 +6,15 @@ import type { ComplaintRecord, ComplaintType, CustomerRecord, ProductLine, Produ
 import { createId } from '@/lib/erp/utils'
 import { loadParty, requirePortalAccount } from '@/lib/firebase/portal'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
 function fail(reason: unknown, fallback: string) {
-  if (reason instanceof AuthorizationError) {
-    return NextResponse.json({ error: reason.message }, { status: reason.status })
-  }
   if (reason instanceof Error && reason.name === 'ComplaintInputError') {
     return NextResponse.json({ error: reason.message }, { status: 400 })
   }
-  console.error(fallback, reason)
-  return NextResponse.json({ error: fallback }, { status: 500 })
+  return serverErrorResponse(reason, fallback, fallback)
 }
 
 function invalid(message: string) {

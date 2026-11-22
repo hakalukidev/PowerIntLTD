@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { BUSINESS_ENTRY_HELP, BUSINESS_ENTRY_LABELS, businessBalanceSheet, businessDayBook } from '@/lib/erp/business'
 import { useERP } from '@/lib/erp/provider'
 import type { BusinessEntryKind, BusinessRecord, DepositStatus } from '@/lib/erp/types'
-import { escapeHtml, formatCurrency, formatDate, sortByCreatedAtDesc, toArray, userRoleIds } from '@/lib/erp/utils'
+import { escapeHtml, formatCurrency, formatDate, sortByCreatedAtDesc, toArray, userRoleIds, todayInput } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
 
 const STATUS_STYLES: Record<DepositStatus, string> = {
@@ -27,10 +27,6 @@ const STATUS_STYLES: Record<DepositStatus, string> = {
 
 const KINDS = Object.keys(BUSINESS_ENTRY_LABELS) as BusinessEntryKind[]
 
-function todayInput() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
 
 export default function SubBusinessPage() {
   const { data, currentUser, saveBusiness, deleteBusiness, submitBusinessEntry, reviewBusinessEntry, deleteBusinessEntry, hasPermission } = useERP()

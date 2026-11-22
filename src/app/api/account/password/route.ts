@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { verifyPassword } from '@/lib/firebase/password'
 import { AuthorizationError, requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -39,10 +40,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ token: await getAdminAuth().createCustomToken(uid), passwordChangedAt: changedAt })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Password change failed:', reason)
-    return NextResponse.json({ error: 'Unable to change the password right now.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to change the password right now.', 'Password change failed:')
   }
 }

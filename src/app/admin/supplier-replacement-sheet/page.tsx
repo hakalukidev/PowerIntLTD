@@ -18,6 +18,7 @@ import { useERP } from '@/lib/erp/provider'
 import { damageProductRef } from '@/lib/erp/replacementLinks'
 import { escapeHtml, formatDate, partyCode, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { toSupplierOptions } from '@/components/admin/comboOptions'
 
 const ALL = ''
 
@@ -84,13 +85,7 @@ export default function SupplierReplacementSheetPage() {
   const supplierOptions = useMemo<ComboboxOption[]>(
     () => [
       { value: ALL, label: 'All suppliers' },
-      ...toArray(data?.suppliers)
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({
-          value: item.id,
-          label: `${item.name} (${partyCode(item)})`,
-          sublabel: [item.company, item.phone].filter(Boolean).join(' · '),
-        })),
+      ...toSupplierOptions(toArray(data?.suppliers)),
     ],
     [data?.suppliers],
   )

@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Briefcase, ClipboardCheck, Edit, Eye, MapPin, Phone, Plus, Search, ShieldCheck, Trash2, UserRound } from 'lucide-react'
+import { Briefcase, ClipboardCheck, Eye, MapPin, Phone, Plus, Search, ShieldCheck, UserRound } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { EditDeleteButtons } from '@/components/admin/EditDeleteButtons'
 import {
   approvalLabels,
   approvalToneClass,
@@ -367,18 +368,7 @@ export default function EmployeesPage() {
                                 <Eye className="h-4 w-4" />
                               </Link>
                             </Button>
-                            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditDialog(employee)} aria-label={`Edit ${employee.name}`}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="h-9 w-9 text-destructive hover:text-destructive"
-                              onClick={() => void handleDelete(employee)}
-                              aria-label={`Delete ${employee.name}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <EditDeleteButtons name={employee.name} onEdit={() => openEditDialog(employee)} onDelete={() => void handleDelete(employee)} />
                           </div>
                         </TableCell>
                       ) : null}

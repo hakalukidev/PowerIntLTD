@@ -919,6 +919,18 @@ export function dayKey(date = new Date()) {
   return `${currentMonthKey(date)}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+/** Today as `YYYY-MM-DD` in local time, the value a date input expects. */
+export function todayInput() {
+  return dayKey()
+}
+
+/** `YYYY-MM-DD` of a stored ISO date in local time, for comparing with a date input. */
+export function localDay(value: string | undefined) {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : dayKey(date)
+}
+
 /** Every day of a `YYYY-MM` month as `dayKey`s. */
 export function monthDayKeys(month: string) {
   const [year, monthNumber] = month.split('-').map(Number)

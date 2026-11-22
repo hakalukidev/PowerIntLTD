@@ -12,20 +12,13 @@ import {
 } from '@/lib/firebase/portal'
 import { balanceText, paymentReminderText } from '@/lib/firebase/portalMessages'
 import { AuthorizationError, callerPermissions, requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
 const VIEW_PERMISSION: Record<PortalPartyKind, string> = { customer: 'credit_sheet.view', supplier: 'suppliers.view' }
 const SEND_PERMISSION: Record<PortalPartyKind, string> = { customer: 'credit_sheet.edit', supplier: 'suppliers.edit' }
 const NOTICE_KINDS = ['payment_reminder', 'statement', 'notice'] as const
-
-function fail(reason: unknown) {
-  if (reason instanceof AuthorizationError) {
-    return NextResponse.json({ error: reason.message }, { status: reason.status })
-  }
-  const message = reason instanceof Error ? reason.message : 'Something went wrong.'
-  return NextResponse.json({ error: message }, { status: 400 })
-}
 
 async function requireAccess(request: Request, kind: PortalPartyKind, permissionByKind: Record<PortalPartyKind, string>) {
   const signedIn = await requireSignedIn(request)
@@ -56,7 +49,7 @@ export async function GET(request: Request) {
     const { db } = await requireAccess(request, partyKind, VIEW_PERMISSION)
     return NextResponse.json({ messages: await loadMessages(db, partyKind, partyId) })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -116,6 +109,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ message })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }

@@ -20,8 +20,9 @@ import { useERP } from '@/lib/erp/provider'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { damageProductRef, supplierReturnRef } from '@/lib/erp/replacementLinks'
 import type { DamageProductInput, DamageProductRecord, ProductRecord, SupplierReturnDirection, SupplierReturnRecord } from '@/lib/erp/types'
-import { exportPdf, exportXlsx, formatDate, partyCode, toArray } from '@/lib/erp/utils'
+import { exportPdf, exportXlsx, formatDate, toArray } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { toSupplierOptions } from '@/components/admin/comboOptions'
 
 type DamageProductFormState = {
   productId: string
@@ -339,13 +340,7 @@ export default function DamageProductsPage() {
   const supplierOptions = useMemo<ComboboxOption[]>(
     () => [
       { value: '', label: 'No supplier' },
-      ...toArray(data?.suppliers)
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({
-          value: item.id,
-          label: `${item.name} (${partyCode(item)})`,
-          sublabel: [item.company, item.phone].filter(Boolean).join(' · '),
-        })),
+      ...toSupplierOptions(toArray(data?.suppliers)),
     ],
     [data?.suppliers],
   )

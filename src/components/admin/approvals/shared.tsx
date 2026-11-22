@@ -3,6 +3,7 @@
 import { MessageCircle, MessageSquareText, PencilLine, ShieldCheck } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useERP } from '@/lib/erp/provider'
 import type { DepositStatus, SubmissionEdit } from '@/lib/erp/types'
 import {
@@ -68,18 +69,7 @@ export function ApprovalStageNote({ record }: { record: StagedRecord }) {
   )
 }
 
-export function todayInput() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
-
-/** `YYYY-MM-DD` of a stored ISO date in local time, for comparing with a date input. */
-export function localDay(value: string | undefined) {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
+export { localDay, todayInput } from '@/lib/erp/utils'
 
 export function SubmittedBy({ name, role, at }: { name: string; role?: string; at: string }) {
   return (
@@ -147,24 +137,33 @@ export function SummaryRow({ label, value, strong, tone }: { label: string; valu
   )
 }
 
+/** The Pending / Approved / Rejected / All filter above a list of submissions. */
+export function StatusFilterSelect({
+  value,
+  onChange,
+  approvedLabel = 'Approved',
+}: {
+  value: DepositStatus | 'all'
+  onChange: (value: DepositStatus | 'all') => void
+  approvedLabel?: string
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as DepositStatus | 'all')}>
+      <SelectTrigger className="w-36">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="pending">Pending</SelectItem>
+        <SelectItem value="approved">{approvedLabel}</SelectItem>
+        <SelectItem value="rejected">Rejected</SelectItem>
+        <SelectItem value="all">All</SelectItem>
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function EmptyState({ text }: { text: string }) {
   return <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{text}</p>
 }
 
-export type Feedback = { tone: 'success' | 'error'; text: string } | null
-
-export function FeedbackBanner({ feedback }: { feedback: Feedback }) {
-  if (!feedback) return null
-  return (
-    <p
-      className={cn(
-        'rounded-lg border px-4 py-3 text-sm',
-        feedback.tone === 'success'
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-          : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-      )}
-    >
-      {feedback.text}
-    </p>
-  )
-}
+export { FeedbackBanner, type Feedback } from '@/components/ui/feedback-banner'

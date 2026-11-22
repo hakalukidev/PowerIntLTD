@@ -16,8 +16,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { useERP } from '@/lib/erp/provider'
 import type { BatteryCondition, BatteryFault, BatteryReportInput, BatteryReportRecord, BatterySource, BatteryVerdict } from '@/lib/erp/types'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
-import { escapeHtml, formatDate, partyCode, sortByCreatedAtDesc, toArray, userRoleIds } from '@/lib/erp/utils'
+import { escapeHtml, formatDate, partyCode, sortByCreatedAtDesc, toArray, userRoleIds, todayInput } from '@/lib/erp/utils'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
+import { toDealerOptions, toProductOptions } from '@/components/admin/comboOptions'
 
 const CONDITION_LABELS: Record<BatteryCondition, string> = {
   good: 'Body OK',
@@ -59,10 +61,6 @@ const SOURCE_LABELS: Record<BatterySource, string> = {
   company: 'From company',
 }
 
-function todayInput() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
 
 type FormState = {
   checkDate: string
@@ -150,17 +148,11 @@ export default function BatteryReportPage() {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }))
 
   const dealerOptions = useMemo<ComboboxOption[]>(
-    () =>
-      [...customers]
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: `${item.name} (${partyCode(item)})`, sublabel: item.phone })),
+    () => toDealerOptions(customers),
     [customers]
   )
   const allProductOptions = useMemo<ComboboxOption[]>(
-    () =>
-      toArray(data?.products)
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: item.name, sublabel: [item.brand, item.sku].filter(Boolean).join(' · ') })),
+    () => toProductOptions(toArray(data?.products)),
     [data?.products]
   )
   const supplierOptions = useMemo<ComboboxOption[]>(
@@ -680,18 +672,7 @@ export default function BatteryReportPage() {
                 </div>
               </section>
 
-              {feedback ? (
-                <p
-                  className={cn(
-                    'rounded-lg border px-4 py-3 text-sm',
-                    feedback.tone === 'success'
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                  )}
-                >
-                  {feedback.text}
-                </p>
-              ) : null}
+              <FeedbackBanner feedback={feedback} />
               <div className="flex justify-end gap-2">
                 {editingId ? (
                   <Button

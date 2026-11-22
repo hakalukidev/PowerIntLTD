@@ -17,7 +17,6 @@ import { draftFromLine, emptyDraftLine, linesFromDrafts, ProductLinesEditor, typ
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { useERP } from '@/lib/erp/provider'
@@ -35,6 +34,9 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { formatDate, partyCode, sortByCreatedAtDesc, toArray, userRoleIds } from '@/lib/erp/utils'
 import { customerZoneName } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
+import { toDealerOptions, toProductOptions } from '@/components/admin/comboOptions'
+import { StatusFilterSelect } from '@/components/admin/approvals/shared'
 
 export default function ReplacementPage() {
   const { data, currentUser, submitReplacement, reviewReplacement, hasPermission } = useERP()
@@ -59,17 +61,11 @@ export default function ReplacementPage() {
   const canCreate = hasPermission('customers.create')
 
   const dealerOptions = useMemo<ComboboxOption[]>(
-    () =>
-      [...customers]
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: `${item.name} (${partyCode(item)})`, sublabel: item.phone })),
+    () => toDealerOptions(customers),
     [customers]
   )
   const productOptions = useMemo<ComboboxOption[]>(
-    () =>
-      toArray(data?.products)
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: item.name, sublabel: [item.brand, item.sku].filter(Boolean).join(' · ') })),
+    () => toProductOptions(toArray(data?.products)),
     [data?.products]
   )
 
@@ -309,18 +305,7 @@ export default function ReplacementPage() {
                   </p>
                   <Textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} />
                 </div>
-                {feedback ? (
-                  <p
-                    className={cn(
-                      'rounded-lg border px-4 py-3 text-sm sm:col-span-2',
-                      feedback.tone === 'success'
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                    )}
-                  >
-                    {feedback.text}
-                  </p>
-                ) : null}
+                <FeedbackBanner feedback={feedback} className="sm:col-span-2" />
                 <div className="flex justify-end sm:col-span-2">
                   <Button type="submit" disabled={!canCreate || isSaving} className="w-full sm:w-auto">
                     {isSaving ? 'Submitting...' : 'Submit for approval'}
@@ -381,17 +366,7 @@ export default function ReplacementPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle>Replacements</CardTitle>
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as DepositStatus | 'all')}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="all">All</SelectItem>
-              </SelectContent>
-            </Select>
+            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} />
           </CardHeader>
           <CardContent className="overflow-x-auto">
             {visibleReplacements.length === 0 ? (

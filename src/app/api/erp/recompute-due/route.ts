@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 
 import { recomputeCustomerDue } from '@/lib/firebase/dues'
-import { AuthorizationError, requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -20,10 +21,6 @@ export async function POST(request: Request) {
     const due = await recomputeCustomerDue(db, customerId)
     return NextResponse.json({ due })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    const message = reason instanceof Error ? reason.message : 'Unable to recompute the credit.'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return badRequestResponse(reason, 'Unable to recompute the credit.')
   }
 }

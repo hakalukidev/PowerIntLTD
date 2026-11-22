@@ -5,6 +5,7 @@ import { verifyPassword } from '@/lib/firebase/password'
 import { PORTAL_ACCOUNTS_PATH, requirePortalAccount } from '@/lib/firebase/portal'
 import { savePortalPassword } from '@/lib/firebase/portalCredentials'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
+import { serverErrorResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -40,10 +41,6 @@ export async function POST(request: Request) {
     // A new password ends the old session; this one carries on with a fresh portal token.
     return NextResponse.json({ token: await getAdminAuth().createCustomToken(uid, { portal: true }), passwordChangedAt: changedAt })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    console.error('Portal password change failed:', reason)
-    return NextResponse.json({ error: 'Unable to change the password right now.' }, { status: 500 })
+    return serverErrorResponse(reason, 'Unable to change the password right now.', 'Portal password change failed:')
   }
 }

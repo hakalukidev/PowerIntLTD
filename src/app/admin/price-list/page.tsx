@@ -17,6 +17,8 @@ import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { formatDate, formatTableAmount, partyCode, toArray, userRoleIds } from '@/lib/erp/utils'
 import { customerZoneId } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner, type Feedback } from '@/components/ui/feedback-banner'
+import { toDealerOptions } from '@/components/admin/comboOptions'
 
 type Scope = 'general' | 'zone' | 'dealer'
 
@@ -31,7 +33,6 @@ const SCOPES: Array<{ id: Scope; label: string; description: string }> = [
   { id: 'dealer', label: 'One dealer', description: 'A price only this dealer gets. It wins over every other price.' },
 ]
 
-type Feedback = { tone: 'success' | 'error'; text: string } | null
 
 /** Turns the editable price boxes into what the provider saves: a number, or null for "not set". */
 function parseDrafts(drafts: Record<string, string>) {
@@ -80,21 +81,6 @@ export default function PriceListPage() {
   )
 }
 
-function FeedbackLine({ feedback }: { feedback: Feedback }) {
-  if (!feedback) return null
-  return (
-    <p
-      className={cn(
-        'rounded-lg border px-4 py-3 text-sm',
-        feedback.tone === 'success'
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-          : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-      )}
-    >
-      {feedback.text}
-    </p>
-  )
-}
 
 function PriceInput({ value, placeholder, disabled, onChange }: { value: string; placeholder: string; disabled: boolean; onChange: (value: string) => void }) {
   return <Input type="number" min={0} value={value} placeholder={placeholder} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="w-32" />
@@ -263,7 +249,7 @@ function GeneralPrices({ products, canEdit }: { products: ProductRecord[]; canEd
         ) : null}
       </CardHeader>
       <CardContent className="space-y-3 overflow-x-auto">
-        <FeedbackLine feedback={feedback} />
+        <FeedbackBanner feedback={feedback} />
         <Table>
           <TableHeader>
             <TableRow>
@@ -450,7 +436,7 @@ function ZonePrices({ products, canEdit }: { products: ProductRecord[]; canEdit:
           ) : null}
         </CardHeader>
         <CardContent className="space-y-3 overflow-x-auto">
-          <FeedbackLine feedback={feedback} />
+          <FeedbackBanner feedback={feedback} />
           {zone ? (
             <Table>
               <TableHeader>
@@ -527,10 +513,7 @@ function DealerPrices({ products, canEdit }: { products: ProductRecord[]; canEdi
   const depot = customer?.depotId ? data?.depots[customer.depotId] ?? null : null
 
   const dealerOptions = useMemo<ComboboxOption[]>(
-    () =>
-      [...customers]
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((item) => ({ value: item.id, label: `${item.name} (${partyCode(item)})`, sublabel: item.phone })),
+    () => toDealerOptions(customers),
     [customers]
   )
 
@@ -568,7 +551,7 @@ function DealerPrices({ products, canEdit }: { products: ProductRecord[]; canEdi
         ) : null}
       </CardHeader>
       <CardContent className="space-y-3 overflow-x-auto">
-        <FeedbackLine feedback={feedback} />
+        <FeedbackBanner feedback={feedback} />
         {customer ? (
           <Table>
             <TableHeader>

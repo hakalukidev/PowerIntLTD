@@ -11,7 +11,8 @@ import type {
 import { formatCurrency, supplierPaymentMethodLabel } from '@/lib/erp/utils'
 import { companyInfo, deliverPortalMessage, loadParty, loadPartyLedger, PORTAL_ALERTED_PATH } from '@/lib/firebase/portal'
 import { transactionAlertText } from '@/lib/firebase/portalMessages'
-import { AuthorizationError, requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { requireSignedIn } from '@/lib/firebase/requireAdmin'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
@@ -113,10 +114,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ message })
   } catch (reason) {
-    if (reason instanceof AuthorizationError) {
-      return NextResponse.json({ error: reason.message }, { status: reason.status })
-    }
-    const message = reason instanceof Error ? reason.message : 'Unable to send the alert.'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return badRequestResponse(reason, 'Unable to send the alert.')
   }
 }

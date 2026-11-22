@@ -4,6 +4,7 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Check, Clock, Edit, Map as MapIcon, MapPin, MessageCircle, Phone, Plus, Search, Store, Trash2, X } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { MetricCards } from '@/components/admin/MetricCards'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -614,22 +615,14 @@ export default function LeadsPage() {
   return (
     <AdminShell active="Leads">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          {[
+        <MetricCards
+          metrics={[
             ['Active leads', metrics.total.toLocaleString('en-BD'), statusCounts.pending ? `${statusCounts.pending} awaiting approval` : 'Approved shops and areas'],
             ['High potential', metrics.high.toLocaleString('en-BD'), 'Most likely to work with us'],
             ['Medium potential', metrics.medium.toLocaleString('en-BD'), 'Worth a follow-up'],
             ['Low potential', metrics.low.toLocaleString('en-BD'), 'Unlikely for now'],
-          ].map(([label, value, note]) => (
-            <Card key={label} className="border-border/70 shadow-sm">
-              <CardContent className="p-4 sm:p-5">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{value}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          ]}
+        />
 
         {feedback ? (
           <Card className="border-border/70 bg-primary/5 shadow-sm">

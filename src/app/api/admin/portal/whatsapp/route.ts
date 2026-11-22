@@ -3,19 +3,12 @@ import { NextResponse } from 'next/server'
 import { companyInfo } from '@/lib/firebase/portal'
 import { AuthorizationError, callerPermissions, requireSignedIn } from '@/lib/firebase/requireAdmin'
 import { getWhatsAppStatus, sendWhatsApp } from '@/lib/server/whatsapp'
+import { badRequestResponse } from '@/lib/server/apiErrors'
 
 export const runtime = 'nodejs'
 
 /** Whoever may message dealers or suppliers may see the WhatsApp setup and send a test. */
 const NOTIFY_PERMISSIONS = ['credit_sheet.edit', 'suppliers.edit']
-
-function fail(reason: unknown) {
-  if (reason instanceof AuthorizationError) {
-    return NextResponse.json({ error: reason.message }, { status: reason.status })
-  }
-  const message = reason instanceof Error ? reason.message : 'Something went wrong.'
-  return NextResponse.json({ error: message }, { status: 400 })
-}
 
 async function requireNotifier(request: Request) {
   const signedIn = await requireSignedIn(request)
@@ -32,7 +25,7 @@ export async function GET(request: Request) {
     await requireNotifier(request)
     return NextResponse.json({ status: await getWhatsAppStatus() })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }
 
@@ -50,6 +43,6 @@ export async function POST(request: Request) {
     )
     return NextResponse.json({ result })
   } catch (reason) {
-    return fail(reason)
+    return badRequestResponse(reason)
   }
 }

@@ -18,10 +18,11 @@ import { dealerPrice, isQuantityPrice, PRICE_SOURCE_LABELS, SALE_TYPE_LABELS } f
 import { useERP } from '@/lib/erp/provider'
 import type { CustomerRecord, OrderRecord, ProductRecord, SaleType } from '@/lib/erp/types'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
-import { formatCurrency, formatDealerBalance, partyCode, receivableOf, shortRecordId, toArray, userRoleIds } from '@/lib/erp/utils'
+import { formatCurrency, formatDealerBalance, partyCode, receivableOf, shortRecordId, toArray, userRoleIds, todayInput } from '@/lib/erp/utils'
 import { formatWarehouseSplit } from '@/lib/erp/stock'
 import { customerZoneId, customerZoneName, UNASSIGNED_ZONE_ID } from '@/lib/erp/zones'
 import { cn } from '@/lib/utils'
+import { FeedbackBanner } from '@/components/ui/feedback-banner'
 
 const DEFAULT_COURIERS = ['Sundarban Courier', 'SA Paribahan', 'Steadfast', 'Pathao', 'RedX', 'Janani Express', 'Office Delivery']
 
@@ -35,10 +36,6 @@ function newLine(): OrderLine {
   return { key: Math.random().toString(36).slice(2), productId: '', quantity: '1' }
 }
 
-function todayInput() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
 
 /** The order date plus 15 days, the default payment due date. */
 function defaultPaymentDueDate(orderDate: string) {
@@ -608,18 +605,7 @@ export default function OrderFormPage() {
             ) : null}
           </Card>
 
-          {feedback ? (
-            <p
-              className={cn(
-                'rounded-lg border px-4 py-3 text-sm',
-                feedback.tone === 'success'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-              )}
-            >
-              {feedback.text}
-            </p>
-          ) : null}
+          <FeedbackBanner feedback={feedback} />
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="lg" className="w-full gap-2 sm:w-auto" onClick={printQuotation}>

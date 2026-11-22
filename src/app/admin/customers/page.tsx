@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type Re
 import { BellRing, Check, Edit, Eye, FileSignature, ImageDown, ImagePlus, Handshake, MapPin, Phone, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
+import { EditDeleteButtons } from '@/components/admin/EditDeleteButtons'
+import { MetricCards } from '@/components/admin/MetricCards'
 import { CommitmentApprovalBadge, CommitmentReviewActions } from '@/components/admin/credit-sheet/CommitmentApproval'
 import { downloadDocumentJpg, downloadDocumentPdf } from '@/components/admin/credit-sheet/printSheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -26,7 +28,7 @@ import { deleteCloudinaryImage, uploadImageToCloudinary } from '@/lib/cloudinary
 import { openingDueEntryId } from '@/lib/erp/ledger'
 import { useERP } from '@/lib/erp/provider'
 import { lineItems } from '@/lib/erp/replacementLinks'
-import type { CustomerCommitment, CustomerInput, CustomerRecord, DocumentPhoto } from '@/lib/erp/types'
+import type { CustomerInput, CustomerRecord, DocumentPhoto } from '@/lib/erp/types'
 import { useZoneAccess } from '@/lib/erp/useZoneAccess'
 import { groupRemindersByDate, localToday, pendingCommitmentReminders } from '@/lib/erp/commitmentReminders'
 import { customerZoneId, subZoneKey, subZoneKeyFor, UNASSIGNED_ZONE_ID, UNASSIGNED_ZONE_NAME, zoneSubZones } from '@/lib/erp/zones'
@@ -44,6 +46,8 @@ import {
   receivableOf,
   toArray,
 } from '@/lib/erp/utils'
+import { sortedCommitments } from '@/components/admin/credit-sheet/CommitmentsPanel'
+import { BLANK_CUSTOMER_PROFILE } from '@/lib/erp/defaultData'
 
 const CUSTOMER_DOCUMENT_FOLDER = 'customers'
 
@@ -124,28 +128,8 @@ const emptyCustomerForm: CustomerFormState = {
   email: '',
   location: '',
   openingDue: '0',
-  nid: '',
-  tradeLicenseNo: '',
-  nomineeName: '',
-  nomineeNid: '',
-  thana: '',
-  district: '',
+  ...BLANK_CUSTOMER_PROFILE,
   zoneId: '',
-  chequeNumber: '',
-  bankName: '',
-  branchName: '',
-  nidCopyUrl: '',
-  nidCopyPublicId: '',
-  tradeLicenseCopyUrl: '',
-  tradeLicenseCopyPublicId: '',
-  passportPhotoUrl: '',
-  passportPhotoPublicId: '',
-  bankDocumentUrl: '',
-  bankDocumentPublicId: '',
-  dealerPhotoUrl: '',
-  dealerPhotoPublicId: '',
-  signatureUrl: '',
-  signaturePublicId: '',
 }
 
 function formFromCustomer(customer: CustomerRecord, openingDue = 0): CustomerFormState {
@@ -195,12 +179,6 @@ function customerInitials(name: string) {
     .toUpperCase()
 }
 
-function sortedCommitments(customer: CustomerRecord): CustomerCommitment[] {
-  return Object.values(customer.commitments ?? {}).sort((left, right) => {
-    if (left.status !== right.status) return left.status === 'pending' ? -1 : 1
-    return right.createdAt.localeCompare(left.createdAt)
-  })
-}
 
 function latestDate(dates: string[]) {
   return dates.reduce((latest, date) => (date > latest ? date : latest), '')
@@ -1379,21 +1357,14 @@ export default function CustomersPage() {
   return (
     <AdminShell active="Dealers (CRM)">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-          {[
+        <MetricCards
+          className="sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1"
+          metrics={[
             ['Dealers', metrics.totalCustomers.toLocaleString('en-BD'), 'Active CRM records'],
             ['Total purchase', formatCurrency(metrics.purchaseTotal, currency), 'From sales history'],
             ['Credit balance', metrics.dueTotal.toLocaleString('en-BD', { maximumFractionDigits: 0 }), 'Dealer ledger credit'],
-          ].map(([label, value, note]) => (
-            <Card key={label} className="border-border/70 shadow-sm">
-              <CardContent className="p-4 sm:p-5">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1.5 break-words text-lg font-semibold tracking-tight sm:mt-2 sm:text-2xl">{value}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          ]}
+        />
 
         {feedback ? (
           <Card className="border-border/70 bg-primary/5 shadow-sm">
@@ -1649,23 +1620,7 @@ export default function CustomersPage() {
                           >
                             <Handshake className="h-4 w-4" />
                           </Button>
-                          {canEdit ? (
-                            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditDialog(customer)} aria-label={`Edit ${customer.name}`}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="h-9 w-9 text-destructive hover:text-destructive"
-                              onClick={() => void handleDelete(customer)}
-                              disabled={hasOrders}
-                              aria-label={`Delete ${customer.name}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          ) : null}
+                          <EditDeleteButtons name={customer.name} onEdit={canEdit ? () => openEditDialog(customer) : undefined} onDelete={canDelete ? () => void handleDelete(customer) : undefined} deleteDisabled={hasOrders} />
                         </div>
                       </TableCell>
                     </TableRow>

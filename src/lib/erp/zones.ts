@@ -211,6 +211,7 @@ export function scopeDataToUserZones(data: ERPData, user: UserRecord | null): ER
     orderCancellationRequests: pickRecords(data.orderCancellationRequests, (request) => Boolean(customers[request.customerId]) || scope.userIds.has(request.submittedById)),
     orderRequests: pickRecords(data.orderRequests, (request) => Boolean(customers[request.customerId]) || scope.userIds.has(request.submittedById)),
     complaints: pickRecords(data.complaints, (complaint) => Boolean(customers[complaint.customerId]) || scope.userIds.has(complaint.submittedById)),
+    comments: pickRecords(data.comments, (item) => Boolean(customers[item.customerId]) || scope.userIds.has(item.submittedById)),
     replacements: pickRecords(data.replacements, (replacement) => Boolean(customers[replacement.customerId]) || scope.userIds.has(replacement.submittedById)),
     replacementReturns: pickRecords(data.replacementReturns, (item) => Boolean(customers[item.customerId]) || scope.userIds.has(item.submittedById)),
     batteryReports: pickRecords(data.batteryReports, (report) => Boolean(customers[report.customerId]) || scope.userIds.has(report.checkedById)),

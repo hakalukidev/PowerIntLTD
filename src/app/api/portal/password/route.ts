@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { verifyPassword } from '@/lib/firebase/password'
 import { PORTAL_ACCOUNTS_PATH, requirePortalAccount } from '@/lib/firebase/portal'
+import { savePortalPassword } from '@/lib/firebase/portalCredentials'
 import { AuthorizationError } from '@/lib/firebase/requireAdmin'
 
 export const runtime = 'nodejs'
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
     await getAdminAuth().updateUser(uid, { password: newPassword })
     const changedAt = new Date().toISOString()
     await db.ref(`${PORTAL_ACCOUNTS_PATH}/${uid}`).update({ passwordChangedAt: changedAt, passwordChangedBy: uid })
+    // Keep the office copy in step, so the CRM shows the password that now signs in.
+    await savePortalPassword(db, uid, newPassword)
 
     // A new password ends the old session; this one carries on with a fresh portal token.
     return NextResponse.json({ token: await getAdminAuth().createCustomToken(uid, { portal: true }), passwordChangedAt: changedAt })

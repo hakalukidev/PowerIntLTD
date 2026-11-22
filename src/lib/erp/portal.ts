@@ -1,6 +1,6 @@
 import type { LedgerDocumentParty } from '@/components/admin/credit-sheet/ledgerDocument'
 import type { LedgerRowWithBalance, LedgerTotals, ReplacementHistoryRow } from './ledger'
-import type { PortalMessageRecord, PortalPartyKind } from './types'
+import type { ComplaintRecord, PortalMessageRecord, PortalPartyKind } from './types'
 
 /** Everything a dealer or supplier sees in their portal, as the portal API returns it. */
 export type PortalOverview = {
@@ -49,3 +49,9 @@ export const PORTAL_PLACEHOLDER_EMAIL_DOMAIN = 'portal.powerint.local'
 export function isPlaceholderEmail(email: string) {
   return email.toLowerCase().endsWith(`@${PORTAL_PLACEHOLDER_EMAIL_DOMAIN}`)
 }
+
+/** What a dealer sees of their own complaints: no internal ids of who reviewed them. */
+export type PortalComplaint = Pick<
+  ComplaintRecord,
+  'id' | 'productName' | 'guaranteeDate' | 'serialNumber' | 'problem' | 'endCustomerName' | 'endCustomerPhone' | 'endCustomerAddress' | 'status' | 'createdAt' | 'reviewedAt'
+>

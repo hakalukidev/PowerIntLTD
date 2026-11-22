@@ -130,13 +130,13 @@ export default function ComplaintPage() {
   }
 
   return (
-    <AdminShell active="Complain Form">
+    <AdminShell active="Complaint Form">
       <div className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Card>
             <CardHeader>
               <CardTitle>New complaint</CardTitle>
-              <CardDescription>Filed by an SR or on behalf of a customer. An admin approves it before service starts.</CardDescription>
+              <CardDescription>Filed by an SR, on behalf of a customer, or by the dealer from their portal. An admin approves it before service starts.</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -296,7 +296,12 @@ export default function ComplaintPage() {
                           {complaint.endCustomerPhone}
                         </span>
                       </TableCell>
-                      <TableCell>{complaint.submittedByName}</TableCell>
+                      <TableCell>
+                        <span className="block">{complaint.submittedByName}</span>
+                        {complaint.source === 'portal' ? (
+                          <span className="mt-0.5 inline-block rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">From dealer portal</span>
+                        ) : null}
+                      </TableCell>
                       <TableCell>
                         <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium capitalize', STATUS_STYLES[complaint.status])}>
                           {complaint.status}

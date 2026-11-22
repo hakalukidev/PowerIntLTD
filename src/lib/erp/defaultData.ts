@@ -89,6 +89,13 @@ function buildPermissionCatalog(): Record<string, PermissionDefinition> {
       catalog[permission.id] = permission
     }
   }
+  catalog['leads.approve'] = {
+    id: 'leads.approve',
+    label: 'Approve leads',
+    description: 'Approve or reject submitted leads. A lead is active only after it is approved.',
+    category: 'Customer Management',
+    action: 'approve',
+  }
   for (const permission of APPROVAL_PERMISSION_DEFINITIONS) {
     catalog[permission.id] = permission
   }
@@ -1230,6 +1237,7 @@ export function createDefaultERPData(): ERPData {
     orderCancellationRequests: {},
     deposits: {},
     complaints: {},
+    comments: {},
     replacements: {},
     replacementReturns: {},
     supplierReturns: {},

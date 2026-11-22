@@ -48,10 +48,13 @@ import type {
   DamageProductInput,
   DamageProductRecord,
   ComplaintInput,
+  CommentInput,
   ReplacementInput,
   ReplacementReturnInput,
   DepositInput,
+  LeadApprovalStatus,
   LeadInput,
+  LeadRecord,
   EmployeeApprovalInput,
   EmployeeInput,
   EmployeeRecord,
@@ -290,6 +293,8 @@ type ERPContextValue = {
   reviewDeposit: (depositId: string, decision: 'approve' | 'reject') => Promise<void>
   submitComplaint: (input: ComplaintInput) => Promise<void>
   reviewComplaint: (complaintId: string, decision: 'approve' | 'reject') => Promise<void>
+  submitComment: (input: CommentInput) => Promise<void>
+  reviewComment: (commentId: string, decision: 'approve' | 'reject', note?: string) => Promise<void>
   submitReplacement: (input: ReplacementInput) => Promise<void>
   reviewReplacement: (replacementId: string, decision: 'approve' | 'reject') => Promise<void>
   submitReplacementReturn: (input: ReplacementReturnInput) => Promise<void>
@@ -343,6 +348,7 @@ type ERPContextValue = {
   deleteDamageProduct: (damageProductId: string) => Promise<void>
   saveLead: (input: LeadInput, leadId?: string) => Promise<void>
   deleteLead: (leadId: string) => Promise<void>
+  reviewLead: (leadId: string, decision: 'approve' | 'reject', reason?: string) => Promise<void>
   /** `submitForApproval` saves a new entry as a pending joining form even when an admin fills it in. */
   saveEmployee: (input: EmployeeInput, employeeId?: string, options?: { submitForApproval?: boolean }) => Promise<string>
   /** Approving gives the employee their staff id; the approved record is returned so the joining letter can be made from it. */
@@ -597,6 +603,7 @@ function normalizeERPData(data: ERPData | null): ERPData {
     orderCancellationRequests: source.orderCancellationRequests ?? {},
     deposits: source.deposits ?? {},
     complaints: source.complaints ?? {},
+    comments: source.comments ?? {},
     replacements: source.replacements ?? {},
     replacementReturns: source.replacementReturns ?? {},
     supplierReturns: source.supplierReturns ?? {},
@@ -4165,6 +4172,89 @@ export function ERPProvider({ children }: { children: ReactNode }) {
     )
   }
 
+  async function submitComment(input: CommentInput) {
+    if (!data || !currentUser) {
+      return
+    }
+
+    const customer = data.customers[input.customerId]
+    if (!customer) {
+      throw new Error('Dealer not found.')
+    }
+    if (!input.subject.trim()) {
+      throw new Error('Enter a subject.')
+    }
+    if (!input.comment.trim()) {
+      throw new Error('Write the comment.')
+    }
+
+    const db = getDatabaseOrThrow()
+    const commentId = createId('comment')
+    const now = new Date().toISOString()
+    const lastNo = Object.values(data.comments ?? {}).reduce((max, item) => {
+      const value = Number(String(item.commentNo ?? '').replace(/\D/g, ''))
+      return Number.isFinite(value) && value > max ? value : max
+    }, 0)
+    const commentNo = `CM-${String(lastNo + 1).padStart(4, '0')}`
+
+    await update(ref(db, 'erp/comments'), {
+      [commentId]: {
+        id: commentId,
+        commentNo,
+        customerId: customer.id,
+        customerName: customer.name,
+        subject: input.subject.trim(),
+        comment: input.comment.trim(),
+        status: 'pending',
+        submittedById: currentUser.id,
+        submittedByName: currentUser.name,
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+
+    await writeActivity('comment_submitted', 'support', `Submitted comment ${commentNo} for ${customer.name}.`)
+    await writeNotification(
+      'Comment awaiting authorization',
+      `${currentUser.name} submitted comment ${commentNo} for ${customer.name}.`,
+      'info',
+      ['admin']
+    )
+  }
+
+  async function reviewComment(commentId: string, decision: 'approve' | 'reject', note = '') {
+    if (!data || !currentUser) {
+      return
+    }
+    if (!userRoleIds(currentUser).includes('admin')) {
+      throw new Error('Only an admin can authorize comments.')
+    }
+
+    const comment = data.comments[commentId]
+    if (!comment) {
+      throw new Error('Comment not found.')
+    }
+    if (comment.status !== 'pending') {
+      throw new Error('This comment has already been reviewed.')
+    }
+
+    const db = getDatabaseOrThrow()
+    const now = new Date().toISOString()
+    await update(ref(db, `erp/comments/${commentId}`), {
+      status: decision === 'approve' ? 'approved' : 'rejected',
+      reviewedById: currentUser.id,
+      reviewedByName: currentUser.name,
+      reviewedAt: now,
+      reviewNote: note.trim(),
+      updatedAt: now,
+    })
+    await writeActivity(
+      decision === 'approve' ? 'comment_approved' : 'comment_rejected',
+      'support',
+      `${decision === 'approve' ? 'Authorized' : 'Rejected'} comment ${comment.commentNo} (${comment.customerName}).`
+    )
+  }
+
   async function submitReplacement(input: ReplacementInput) {
     if (!data || !currentUser) {
       return
@@ -5749,18 +5839,38 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       throw new Error('Phone number is required.')
     }
 
+    const whatsapp = input.whatsapp?.trim() ?? ''
+    const uniqueNumbers = (values: string[] | undefined, exclude: string) => {
+      const seen = new Set([exclude])
+      return (values ?? [])
+        .map((value) => value.trim())
+        .filter((value) => {
+          if (!value || seen.has(value)) return false
+          seen.add(value)
+          return true
+        })
+    }
+    const extraPhones = uniqueNumbers(input.extraPhones, phone)
+    const extraWhatsapps = uniqueNumbers(input.extraWhatsapps, whatsapp)
+
     const db = getDatabaseOrThrow()
     const existing = leadId ? data.leads[leadId] : null
     const id = existing?.id ?? createId('lead')
     const now = new Date().toISOString()
-    const lead = {
+    // An approver's own leads are active at once. Anyone else's new lead, or their change to a
+    // lead, goes to an approver first and is not active until it is approved.
+    const canApprove = hasPermissionCheck(data, currentUser, 'leads.approve')
+    const status: LeadApprovalStatus = canApprove ? 'approved' : 'pending'
+    const lead: LeadRecord = {
       id,
       shopName,
       ownerName: input.ownerName.trim(),
       businessType: input.businessType,
       address: input.address.trim(),
       phone,
-      whatsapp: input.whatsapp?.trim() ?? '',
+      whatsapp,
+      extraPhones,
+      extraWhatsapps,
       bannerPhotoUrl: input.bannerPhotoUrl ?? '',
       bannerPhotoPublicId: input.bannerPhotoPublicId ?? '',
       visitingCardUrl: input.visitingCardUrl ?? '',
@@ -5769,6 +5879,12 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       potential: input.potential,
       notes: input.notes?.trim() ?? '',
       zoneId: input.zoneId ?? '',
+      area: input.area?.trim() ?? '',
+      status,
+      reviewedById: canApprove ? currentUser?.id ?? '' : '',
+      reviewedByName: canApprove ? currentUser?.name ?? '' : '',
+      reviewedAt: canApprove ? now : '',
+      rejectionReason: '',
       createdById: existing?.createdById ?? currentUser?.id ?? '',
       createdByName: existing?.createdByName ?? currentUser?.name ?? '',
       createdAt: existing?.createdAt ?? now,
@@ -5777,10 +5893,78 @@ export function ERPProvider({ children }: { children: ReactNode }) {
 
     await update(ref(db, 'erp/leads'), { [id]: lead })
     await writeActivity(
-      existing ? 'lead_updated' : 'lead_created',
+      existing ? 'lead_updated' : status === 'pending' ? 'lead_submitted' : 'lead_created',
       'leads',
-      existing ? `Updated lead ${lead.shopName}.` : `Added lead ${lead.shopName} (${lead.potential} potential).`
+      existing
+        ? status === 'pending'
+          ? `Updated lead ${lead.shopName} and sent it for approval.`
+          : `Updated lead ${lead.shopName}.`
+        : status === 'pending'
+          ? `Submitted lead ${lead.shopName} (${lead.potential} potential) for approval.`
+          : `Added lead ${lead.shopName} (${lead.potential} potential).`
     )
+
+    if (status === 'pending') {
+      const approverRoles = Object.values(data.roles ?? {})
+        .filter((role) => role.id === 'admin' || role.permissions?.includes('leads.approve'))
+        .map((role) => role.id)
+      await writeNotification(
+        'Lead awaiting approval',
+        `${currentUser?.name ?? 'A user'} ${existing ? 'updated' : 'submitted'} the lead ${lead.shopName}. Approve it to make it active.`,
+        'warning',
+        approverRoles
+      )
+    }
+  }
+
+  async function reviewLead(leadId: string, decision: 'approve' | 'reject', reason?: string) {
+    if (!data || !currentUser) {
+      throw new Error('You need to log in before reviewing leads.')
+    }
+
+    if (!hasPermissionCheck(data, currentUser, 'leads.approve')) {
+      throw new Error('You do not have permission to approve leads.')
+    }
+
+    const lead = data.leads[leadId]
+    if (!lead) {
+      throw new Error('Lead not found.')
+    }
+
+    const rejectionReason = reason?.trim() ?? ''
+    if (decision === 'reject' && !rejectionReason) {
+      throw new Error('Write why the lead is rejected.')
+    }
+
+    const now = new Date().toISOString()
+    const next: LeadRecord = {
+      ...lead,
+      status: decision === 'approve' ? 'approved' : 'rejected',
+      reviewedById: currentUser.id,
+      reviewedByName: currentUser.name,
+      reviewedAt: now,
+      rejectionReason: decision === 'reject' ? rejectionReason : '',
+      updatedAt: now,
+    }
+
+    const db = getDatabaseOrThrow()
+    await update(ref(db, 'erp/leads'), { [leadId]: next })
+    await writeActivity(
+      decision === 'approve' ? 'lead_approved' : 'lead_rejected',
+      'leads',
+      decision === 'approve' ? `Approved lead ${lead.shopName}.` : `Rejected lead ${lead.shopName}: ${rejectionReason}`
+    )
+    if (lead.createdById && lead.createdById !== currentUser.id) {
+      await writeNotification(
+        decision === 'approve' ? 'Lead approved' : 'Lead rejected',
+        decision === 'approve'
+          ? `${currentUser.name} approved your lead ${lead.shopName}. It is now active.`
+          : `${currentUser.name} rejected your lead ${lead.shopName}: ${rejectionReason}`,
+        decision === 'approve' ? 'info' : 'warning',
+        undefined,
+        [lead.createdById]
+      )
+    }
   }
 
   async function deleteLead(leadId: string) {
@@ -6877,6 +7061,8 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       reviewDeposit: viewOnlyForZone(reviewDeposit),
       submitComplaint: viewOnlyForZone(submitComplaint),
       reviewComplaint: viewOnlyForZone(reviewComplaint),
+      submitComment: viewOnlyForZone(submitComment),
+      reviewComment: viewOnlyForZone(reviewComment),
       submitReplacement: viewOnlyForZone(submitReplacement),
       reviewReplacement: viewOnlyForZone(reviewReplacement),
       submitReplacementReturn: viewOnlyForZone(submitReplacementReturn),
@@ -6925,6 +7111,7 @@ export function ERPProvider({ children }: { children: ReactNode }) {
       deleteDamageProduct,
       saveLead: viewOnlyForZone(saveLead),
       deleteLead: viewOnlyForZone(deleteLead),
+      reviewLead: viewOnlyForZone(reviewLead),
       saveEmployee,
       reviewEmployee,
       issueJoiningLetter,

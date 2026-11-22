@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { BellRing, FileImage, MessageSquareText, Send, Share2 } from 'lucide-react'
+import { BellRing, FileImage, MessageSquareText, RotateCcw, Send, Share2 } from 'lucide-react'
 
 import { NotifyButtons } from '@/components/admin/approvals/shared'
 import { ledgerFileSlug } from '@/components/admin/credit-sheet/ledgerDocument'
@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { uploadImageToCloudinary } from '@/lib/cloudinary'
-import { balanceText } from '@/lib/firebase/portalMessages'
+import { balanceText, paymentReminderText } from '@/lib/firebase/portalMessages'
 import { PORTAL_DELIVERY_LABELS } from '@/lib/erp/portal'
+import { formatDate } from '@/lib/erp/utils'
 import { useERP } from '@/lib/erp/provider'
 import type { PortalMessageRecord, PortalNoticeInput, PortalPartyKind } from '@/lib/erp/types'
 import { cn } from '@/lib/utils'
@@ -47,6 +48,8 @@ export function PartyNotifyDialog({
   const buildStatement = usePartyStatement()
   const [kind, setKind] = useState<NoticeKind>(initialKind)
   const [note, setNote] = useState('')
+  /** The payment reminder as the office edited it; null while it is still the default text. */
+  const [reminderText, setReminderText] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<{ message: PortalMessageRecord; file: File | null } | null>(null)
@@ -55,6 +58,7 @@ export function PartyNotifyDialog({
     if (open) {
       setKind(initialKind)
       setNote('')
+      setReminderText(null)
       setError(null)
       setSent(null)
     }
@@ -62,6 +66,16 @@ export function PartyNotifyDialog({
 
   const statement = open ? buildStatement(partyKind, partyId) : null
   const currency = data?.settings.currency
+  const defaultReminderText = statement
+    ? paymentReminderText({
+        partyName: statement.name,
+        companyName: data?.settings.companyName || 'Power International BD',
+        balance: balanceText(statement.totals.balance, currency ?? 'BDT', partyKind),
+        date: formatDate(new Date().toISOString()),
+      })
+    : ''
+  const reminderValue = reminderText ?? defaultReminderText
+  const reminderEdited = reminderText !== null && reminderText.trim() !== defaultReminderText.trim()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,10 +88,27 @@ export function PartyNotifyDialog({
       let file: File | null = null
       if (kind === 'statement') {
         file = await documentJpgFile(statement.html, `statement-${ledgerFileSlug(statement.name)}.jpg`)
-        imageUrl = (await uploadImageToCloudinary(file, 'statements')).imageUrl
+        try {
+          imageUrl = (await uploadImageToCloudinary(file, 'statements')).imageUrl
+        } catch {
+          // Image storage is unavailable: the statement still goes out, and the dealer generates
+          // the JPG from their own portal inbox. The office can still share the file below.
+          imageUrl = undefined
+        }
       }
 
-      const input: PortalNoticeInput = { partyKind, partyId, kind, message: note.trim() || undefined, imageUrl }
+      if (kind === 'payment_reminder' && !reminderValue.trim()) {
+        throw new Error('Write the reminder message to send.')
+      }
+      const input: PortalNoticeInput = {
+        partyKind,
+        partyId,
+        kind,
+        message: kind === 'payment_reminder' ? undefined : note.trim() || undefined,
+        // Unedited, the server writes the reminder itself, with the balance as of the moment it is sent.
+        customBody: kind === 'payment_reminder' && reminderEdited ? reminderValue.trim() : undefined,
+        imageUrl,
+      }
       const result = await authorizedFetch<{ message: PortalMessageRecord }>('/api/admin/portal/notify', { method: 'POST', body: input })
       setSent({ message: result.message, file })
     } catch (reason) {
@@ -128,6 +159,12 @@ export function PartyNotifyDialog({
               {sent.message.whatsappError ? <p className="mt-1 text-xs text-muted-foreground">{sent.message.whatsappError}</p> : null}
             </div>
             <p className="whitespace-pre-line rounded-lg border border-border bg-muted/40 p-3 text-sm">{sent.message.body}</p>
+            {sent.message.kind === 'statement' && !sent.message.imageUrl ? (
+              <p className="text-xs text-muted-foreground">
+                The image could not be stored online, so the dealer opens the statement JPG from Messages in their portal. To send the
+                picture on WhatsApp yourself, use Share / save JPG.
+              </p>
+            ) : null}
             {sent.message.whatsapp !== 'sent' ? (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">Send it on WhatsApp yourself:</p>
@@ -169,6 +206,32 @@ export function PartyNotifyDialog({
               ))}
             </div>
 
+            {kind === 'payment_reminder' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">
+                    Reminder message<span className="ml-0.5 text-rose-500">*</span>
+                  </p>
+                  {reminderEdited ? (
+                    <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setReminderText(null)}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset to default
+                    </Button>
+                  ) : null}
+                </div>
+                <Textarea
+                  value={reminderValue}
+                  onChange={(event) => setReminderText(event.target.value)}
+                  rows={5}
+                  maxLength={2000}
+                  placeholder="Write the reminder message"
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Edit the message as you like before sending. This is exactly what the dealer gets in their portal and on WhatsApp.
+                </p>
+              </div>
+            ) : (
             <div className="space-y-2">
               <p className="text-sm font-medium">
                 {kind === 'notice' ? 'Message' : 'Note'}
@@ -179,10 +242,11 @@ export function PartyNotifyDialog({
                 onChange={(event) => setNote(event.target.value)}
                 rows={3}
                 maxLength={1000}
-                placeholder={kind === 'payment_reminder' ? 'e.g. Please pay by 15 October.' : kind === 'statement' ? 'e.g. Please check and confirm.' : 'Write your message'}
+                placeholder={kind === 'statement' ? 'e.g. Please check and confirm.' : 'Write your message'}
                 required={kind === 'notice'}
               />
             </div>
+            )}
 
             {error ? <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
 

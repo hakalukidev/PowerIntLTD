@@ -23,6 +23,7 @@ import {
   Globe,
   HandCoins,
   IdCard,
+  MessageSquareText,
   MessageSquareWarning,
   Handshake,
   KeyRound,
@@ -89,8 +90,7 @@ type NavigationGroup = {
 
 const navigationGroups: NavigationGroup[] = [
   {
-    // Shown first so users find their forms right after signing in. Both go to the zone's
-    // Authorizer and then the Chairman for final approval.
+    // Shown first so users find their forms right after signing in.
     title: 'Forms',
     items: [
       {
@@ -106,6 +106,34 @@ const navigationGroups: NavigationGroup[] = [
         href: '/admin/deposit',
         icon: HandCoins,
         permission: 'credit_sheet.view',
+      },
+      {
+        label: 'Payment Form',
+        description: 'Supplier payments by bank or cash, sent for approval (Authorizer, then Chairman)',
+        href: '/admin/supplier-payment',
+        icon: Send,
+        permission: 'suppliers.view',
+      },
+      {
+        label: 'Comment Form',
+        description: 'Comments for a dealer, printed and authorized by an admin',
+        href: '/admin/comment',
+        icon: MessageSquareText,
+        permission: 'customers.view',
+      },
+      {
+        label: 'Complaint Form',
+        description: 'Product complaints from SRs and customers, sent for approval',
+        href: '/admin/complaint',
+        icon: MessageSquareWarning,
+        permission: 'customers.view',
+      },
+      {
+        label: 'Replacement Form',
+        description: 'Faulty product replacements raised by SRs, sent for approval',
+        href: '/admin/replacement',
+        icon: RefreshCcw,
+        permission: 'customers.view',
       },
     ],
   },
@@ -169,13 +197,6 @@ const navigationGroups: NavigationGroup[] = [
         permission: 'suppliers.view',
       },
       {
-        label: 'Payment Form',
-        description: 'Supplier payments by bank or cash, sent for approval (Authorizer, then Chairman)',
-        href: '/admin/supplier-payment',
-        icon: Send,
-        permission: 'suppliers.view',
-      },
-      {
         label: 'Dealers (CRM)',
         description: 'Dealer history, support, and credit tracking',
         href: '/admin/customers',
@@ -208,20 +229,6 @@ const navigationGroups: NavigationGroup[] = [
         description: 'Dealer and supplier logins, reminders, and statements',
         href: '/admin/portal-access',
         icon: Globe,
-        permission: 'customers.view',
-      },
-      {
-        label: 'Complain Form',
-        description: 'Product complaints from SRs and customers, sent for approval',
-        href: '/admin/complaint',
-        icon: MessageSquareWarning,
-        permission: 'customers.view',
-      },
-      {
-        label: 'Replacement Form',
-        description: 'Faulty product replacements raised by SRs, sent for approval',
-        href: '/admin/replacement',
-        icon: RefreshCcw,
         permission: 'customers.view',
       },
       {
@@ -423,6 +430,7 @@ const TONE_BY_HREF: Record<string, Tone> = {
   '/admin/credit-sheet': 'rose',
   '/admin/portal-access': 'blue',
   '/admin/complaint': 'rose',
+  '/admin/comment': 'indigo',
   '/admin/replacement': 'amber',
   '/admin/replacement-return': 'orange',
   '/admin/replacement-sheet': 'violet',

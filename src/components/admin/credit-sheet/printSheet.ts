@@ -158,6 +158,8 @@ async function loadBanglaFont() {
   }
 }
 
+const MAX_CANVAS_SIDE_PX = 16000
+
 /** Renders a document as one tall A4-wide JPG data URL, off-screen so the page layout is not disturbed. */
 export async function renderDocumentJpg(html: string) {
   const iframe = document.createElement('iframe')
@@ -188,9 +190,11 @@ export async function renderDocumentJpg(html: string) {
 
     const { toJpeg } = await import('html-to-image')
     const body = frameDocument.body
+    // Browsers refuse canvases taller than about 16k–32k pixels; a long ledger is drawn at a lower resolution instead of failing.
+    const pixelRatio = Math.max(0.5, Math.min(2, MAX_CANVAS_SIDE_PX / Math.max(body.scrollHeight, 1)))
     const dataUrl = await toJpeg(body, {
       quality: 0.95,
-      pixelRatio: 2,
+      pixelRatio,
       backgroundColor: '#ffffff',
       width: A4_WIDTH_PX,
       height: body.scrollHeight,

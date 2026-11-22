@@ -5,6 +5,7 @@ import type { PortalAccountRecord, PortalPartyKind, UserRecord } from '@/lib/erp
 import { normalizePhone } from '@/lib/erp/utils'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { isPartyKind, loadParty, PORTAL_ACCOUNTS_PATH } from '@/lib/firebase/portal'
+import { readPortalPassword, removePortalPassword, savePortalPassword } from '@/lib/firebase/portalCredentials'
 import { AuthorizationError, callerPermissions, requireSignedIn } from '@/lib/firebase/requireAdmin'
 
 export const runtime = 'nodejs'
@@ -64,6 +65,8 @@ function readEmail(value: unknown) {
 /** Portal logins the caller may see: dealers with `customers.view`, suppliers with `suppliers.view`. */
 export async function GET(request: Request) {
   try {
+    const accountId = new URL(request.url).searchParams.get('accountId')?.trim()
+    if (accountId) return await readPassword(request, accountId)
     const { db, caller } = await requireSignedIn(request)
     const permissions = await callerPermissions(db, caller)
     const accounts = Object.values(await readAccounts(db)).filter((account) => permissions.includes(VIEW_PERMISSION[account.partyKind]))
@@ -71,6 +74,18 @@ export async function GET(request: Request) {
   } catch (reason) {
     return fail(reason)
   }
+}
+
+/**
+ * `?accountId=` returns that login's current password for staff who may edit it, so the office
+ * can copy it for a dealer who forgot theirs. Without `accountId` it lists the logins.
+ */
+async function readPassword(request: Request, accountId: string) {
+  const signedIn = await requireSignedIn(request)
+  const existing = (await readAccounts(signedIn.db))[accountId]
+  if (!existing) throw new Error('Portal login not found.')
+  const { db } = await assertPortalPermission(signedIn, existing.partyKind, 'edit')
+  return NextResponse.json({ password: await readPortalPassword(db, accountId) })
 }
 
 /** Registers a dealer's or supplier's first login and sets their password. */
@@ -117,6 +132,7 @@ export async function POST(request: Request) {
       passwordChangedBy: uid,
     }
     await db.ref(`${PORTAL_ACCOUNTS_PATH}/${created.uid}`).set(account)
+    await savePortalPassword(db, created.uid, password)
 
     return NextResponse.json({ account })
   } catch (reason) {
@@ -163,6 +179,7 @@ export async function PATCH(request: Request) {
       ...(password ? { passwordChangedAt: new Date().toISOString(), passwordChangedBy: uid } : {}),
     }
     await db.ref(`${PORTAL_ACCOUNTS_PATH}/${accountId}`).set(account)
+    if (password) await savePortalPassword(db, accountId, password)
 
     return NextResponse.json({ account })
   } catch (reason) {
@@ -181,6 +198,7 @@ export async function DELETE(request: Request) {
     const { db } = await assertPortalPermission(signedIn, existing.partyKind, 'edit')
 
     await db.ref(`${PORTAL_ACCOUNTS_PATH}/${accountId}`).remove()
+    await removePortalPassword(db, accountId)
     try {
       await getAdminAuth().deleteUser(accountId)
     } catch {

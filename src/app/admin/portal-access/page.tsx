@@ -1,11 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { BellRing, History, KeyRound, Power, RefreshCw, Search, Trash2, UserPlus } from 'lucide-react'
+import { BellRing, Check, Copy, Eye, EyeOff, History, KeyRound, Power, RefreshCw, Search, Trash2, UserPlus } from 'lucide-react'
 
 import { AdminShell } from '@/components/admin/AdminShell'
 import { NotifyButtons } from '@/components/admin/approvals/shared'
 import { PartyNotifyDialog } from '@/components/admin/portal/PartyNotifyDialog'
+import { WhatsAppStatusCard } from '@/components/admin/portal/WhatsAppStatusCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -31,6 +32,24 @@ function generatePassword() {
   return `${Array.from({ length: 5 }, () => pick(letters)).join('')}${Array.from({ length: 4 }, () => pick(digits)).join('')}`
 }
 
+async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Older browsers and non-secure origins have no clipboard API.
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  }
+}
+
 function loginName(account: PortalAccountRecord) {
   return isPlaceholderEmail(account.email) ? account.phone : account.email
 }
@@ -54,6 +73,12 @@ export default function PortalAccessPage() {
   const [loginError, setLoginError] = useState<string | null>(null)
   const [savingLogin, setSavingLogin] = useState(false)
   const [savedLogin, setSavedLogin] = useState<{ login: string; password: string; phone: string } | null>(null)
+
+  /** The edited login's current password from the office copy: undefined while loading, null when unknown. */
+  const [currentPassword, setCurrentPassword] = useState<string | null | undefined>(undefined)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  /** Which copy button last succeeded, so it can show a tick for a moment. */
+  const [copied, setCopied] = useState<string | null>(null)
 
   const [notifyParty, setNotifyParty] = useState<Party | null>(null)
   const [historyParty, setHistoryParty] = useState<Party | null>(null)
@@ -92,11 +117,45 @@ export default function PortalAccessPage() {
   )
   const registeredCount = parties.filter((party) => accountByParty.has(party.id)).length
 
+  async function copy(key: string, text: string) {
+    if (!text) return
+    if (await copyToClipboard(text)) {
+      setCopied(key)
+      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 1500)
+    } else {
+      setFeedback('Could not copy. Select the text and copy it manually.')
+    }
+  }
+
+  async function fetchPassword(account: PortalAccountRecord) {
+    const { password } = await authorizedFetch<{ password: string | null }>(`/api/admin/portal/accounts?accountId=${encodeURIComponent(account.id)}`)
+    return password
+  }
+
+  async function copyAccountPassword(account: PortalAccountRecord) {
+    setFeedback(null)
+    try {
+      const password = await fetchPassword(account)
+      if (!password) {
+        setFeedback(`${account.name}'s password was set before the CRM kept a copy. Use "Edit / password" to set a new one.`)
+        return
+      }
+      await copy(`row-${account.id}`, password)
+    } catch (reason) {
+      setFeedback(reason instanceof Error ? reason.message : 'Unable to read the password.')
+    }
+  }
+
   function openLoginDialog(party: Party) {
     const existing = accountByParty.get(party.id)
     setLoginParty(party)
     setLoginError(null)
     setSavedLogin(null)
+    setShowCurrentPassword(false)
+    setCurrentPassword(undefined)
+    if (existing) {
+      fetchPassword(existing).then(setCurrentPassword, () => setCurrentPassword(null))
+    }
     setLoginForm({
       email: existing ? (isPlaceholderEmail(existing.email) ? '' : existing.email) : party.email,
       phone: existing ? existing.phone : party.phone,
@@ -175,6 +234,7 @@ export default function PortalAccessPage() {
   return (
     <AdminShell active="Dealer Portal">
       <div className="space-y-6">
+        {hasPermission('credit_sheet.edit') || hasPermission('suppliers.edit') ? <WhatsAppStatusCard /> : null}
         <Card className="border-border/70 shadow-sm">
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
             <div>
@@ -296,6 +356,16 @@ export default function PortalAccessPage() {
                                   size="icon"
                                   variant="outline"
                                   className="h-8 w-8"
+                                  onClick={() => void copyAccountPassword(account)}
+                                  aria-label="Copy password"
+                                  title="Copy password"
+                                >
+                                  {copied === `row-${account.id}` ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="outline"
+                                  className="h-8 w-8"
                                   onClick={() => void toggleStatus(account)}
                                   aria-label={account.status === 'active' ? 'Disable login' : 'Enable login'}
                                   title={account.status === 'active' ? 'Disable login' : 'Enable login'}
@@ -346,13 +416,27 @@ export default function PortalAccessPage() {
             <div className="space-y-4">
               <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
                 <p className="font-medium">Login saved. Give these details to {loginParty?.name}:</p>
-                <p className="mt-2">
-                  Sign in: <span className="font-mono">{savedLogin.login}</span>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <p>
+                    Sign in: <span className="font-mono">{savedLogin.login}</span>
+                  </p>
+                  <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => void copy('saved-login', savedLogin.login)}>
+                    {copied === 'saved-login' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    Copy
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p>
+                    Password: <span className="font-mono">{savedLogin.password}</span>
+                  </p>
+                  <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => void copy('saved-password', savedLogin.password)}>
+                    {copied === 'saved-password' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    Copy
+                  </Button>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  You can copy it again later from the portal list. If they change it from their portal, the CRM copy updates too.
                 </p>
-                <p>
-                  Password: <span className="font-mono">{savedLogin.password}</span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">The password is not shown again. They can change it after signing in.</p>
               </div>
               <NotifyButtons
                 phone={savedLogin.phone}
@@ -387,6 +471,36 @@ export default function PortalAccessPage() {
                 />
                 <p className="text-xs text-muted-foreground">Enter at least one of phone or email.</p>
               </div>
+              {loginParty && accountByParty.has(loginParty.id) ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Current password</p>
+                  {currentPassword === undefined ? (
+                    <p className="text-sm text-muted-foreground">Loading...</p>
+                  ) : currentPassword === null ? (
+                    <p className="text-xs text-muted-foreground">
+                      Not available: this password was set before the CRM kept a copy. Set a new one below to start keeping it in sync.
+                    </p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input readOnly value={showCurrentPassword ? currentPassword : '•'.repeat(currentPassword.length)} className="font-mono" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setShowCurrentPassword((value) => !value)}
+                        aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
+                        title={showCurrentPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => void copy('current', currentPassword)}>
+                        {copied === 'current' ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                        Copy
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
               <div className="space-y-2">
                 <p className="text-sm font-medium">
                   {loginParty && accountByParty.has(loginParty.id) ? (
@@ -409,6 +523,17 @@ export default function PortalAccessPage() {
                   />
                   <Button type="button" variant="outline" onClick={() => setLoginForm((current) => ({ ...current, password: generatePassword() }))}>
                     Generate
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={!loginForm.password}
+                    onClick={() => void copy('form', loginForm.password)}
+                    aria-label="Copy password"
+                    title="Copy password"
+                  >
+                    {copied === 'form' ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
                   </Button>
                 </div>
               </div>

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, FileSpreadsheet, Home, KeyRound, LogOut, Package } from 'lucide-react'
+import { Bell, FileSpreadsheet, Home, KeyRound, LogOut, MessageSquareWarning, Package } from 'lucide-react'
 
 import { ChangePasswordDialog } from '@/components/auth/ChangePasswordDialog'
 import { LoginScreen } from '@/components/auth/LoginScreen'
@@ -34,6 +34,7 @@ const NAVIGATION = [
   { href: '/portal', label: 'Home', icon: Home, soft: 'bg-violet-500/12 text-violet-600 dark:text-violet-400', solid: 'from-violet-500 to-fuchsia-500' },
   { href: '/portal/sheet', label: 'My sheet', icon: FileSpreadsheet, soft: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400', solid: 'from-emerald-500 to-teal-500' },
   { href: '/portal/products', label: 'Products', icon: Package, soft: 'bg-sky-500/12 text-sky-600 dark:text-sky-400', solid: 'from-sky-500 to-blue-500' },
+  { href: '/portal/complaints', label: 'Complaint', icon: MessageSquareWarning, soft: 'bg-rose-500/12 text-rose-600 dark:text-rose-400', solid: 'from-rose-500 to-pink-500', dealerOnly: true },
   { href: '/portal/messages', label: 'Messages', icon: Bell, soft: 'bg-amber-500/12 text-amber-600 dark:text-amber-400', solid: 'from-amber-500 to-orange-500' },
 ] as const
 
@@ -92,6 +93,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   }
 
   const unread = overview?.messages.filter((message) => !message.read).length ?? 0
+  const navigation = NAVIGATION.filter((item) => !('dealerOnly' in item) || overview?.account.partyKind !== 'supplier')
   const isActive = (href: string) => (href === '/portal' ? pathname === '/portal' : pathname.startsWith(href))
 
   return (
@@ -111,7 +113,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </Link>
 
             <nav className="hidden items-center gap-1 md:flex" aria-label="Portal">
-              {NAVIGATION.map((item) => (
+              {navigation.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -162,10 +164,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
         {/* Phone navigation along the bottom edge. */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden"
+          className={cn(
+            'fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden',
+            navigation.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
+          )}
           aria-label="Portal"
         >
-          {NAVIGATION.map((item) => (
+          {navigation.map((item) => (
             <Link
               key={item.href}
               href={item.href}

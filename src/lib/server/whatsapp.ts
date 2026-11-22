@@ -115,3 +115,59 @@ export async function sendWhatsApp(phone: string, text: string, imageUrl?: strin
     return { status: 'failed', error: 'WhatsApp could not be reached.' }
   }
 }
+
+export type WhatsAppStatus = {
+  configured: boolean
+  /** Environment variables still to be set before anything is sent. */
+  missing: string[]
+  /** `template`: office-started messages use the approved template; `text`: plain text (only reaches people who wrote in the last 24 hours). */
+  mode: 'template' | 'text'
+  templateName: string
+  imageTemplateName: string
+  /** The company number messages go out from, as WhatsApp reports it. */
+  phoneNumber?: string
+  verifiedName?: string
+  qualityRating?: string
+  error?: string
+}
+
+/** Whether WhatsApp is set up, and which company number dealers' messages come from. */
+export async function getWhatsAppStatus(): Promise<WhatsAppStatus> {
+  const config = readConfig()
+  const missing = [
+    !process.env.WHATSAPP_ACCESS_TOKEN?.trim() ? 'WHATSAPP_ACCESS_TOKEN' : '',
+    !process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() ? 'WHATSAPP_PHONE_NUMBER_ID' : '',
+  ].filter(Boolean)
+  const base = {
+    missing,
+    mode: (config?.template ? 'template' : 'text') as WhatsAppStatus['mode'],
+    templateName: config?.template ?? '',
+    imageTemplateName: config?.imageTemplate ?? '',
+  }
+  if (!config) return { configured: false, ...base }
+
+  try {
+    const response = await fetch(
+      `https://graph.facebook.com/${config.version}/${config.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`,
+      { headers: { Authorization: `Bearer ${config.token}` }, cache: 'no-store' }
+    )
+    const result = (await response.json().catch(() => null)) as {
+      display_phone_number?: string
+      verified_name?: string
+      quality_rating?: string
+      error?: { message?: string }
+    } | null
+    if (!response.ok) {
+      return { configured: true, ...base, error: (result?.error?.message ?? `WhatsApp returned ${response.status}.`).slice(0, 300) }
+    }
+    return {
+      configured: true,
+      ...base,
+      phoneNumber: result?.display_phone_number,
+      verifiedName: result?.verified_name,
+      qualityRating: result?.quality_rating,
+    }
+  } catch {
+    return { configured: true, ...base, error: 'WhatsApp could not be reached.' }
+  }
+}

@@ -10,7 +10,7 @@ import {
   loadParty,
   loadPartyLedger,
 } from '@/lib/firebase/portal'
-import { balanceText } from '@/lib/firebase/portalMessages'
+import { balanceText, paymentReminderText } from '@/lib/firebase/portalMessages'
 import { AuthorizationError, callerPermissions, requireSignedIn } from '@/lib/firebase/requireAdmin'
 
 export const runtime = 'nodejs'
@@ -35,7 +35,7 @@ async function requireAccess(request: Request, kind: PortalPartyKind, permission
   return signedIn
 }
 
-/** Statement images are uploaded to the company's Cloudinary; nothing else is sent to a dealer. */
+/** Statement images, when uploaded, live on the company's Cloudinary; no other link is sent to a dealer. */
 function readImageUrl(value: unknown) {
   if (value === undefined || value === '') return undefined
   if (typeof value !== 'string') throw new Error('Invalid statement image.')
@@ -75,9 +75,9 @@ export async function POST(request: Request) {
     if (!party) throw new Error(partyKind === 'customer' ? 'Dealer not found.' : 'Supplier not found.')
 
     const note = (body.message ?? '').trim().slice(0, 1000)
+    const customBody = typeof body.customBody === 'string' ? body.customBody.trim().slice(0, 2000) : ''
     const imageUrl = readImageUrl(body.imageUrl)
     if (kind === 'notice' && !note) throw new Error('Write the message to send.')
-    if (kind === 'statement' && !imageUrl) throw new Error('The statement image is missing.')
 
     const company = await companyInfo(db)
     const { totals } = await loadPartyLedger(db, partyKind, partyId)
@@ -87,14 +87,19 @@ export async function POST(request: Request) {
     const content = {
       payment_reminder: {
         title: `Payment reminder - ${company.name}`,
-        body: [
-          `Dear ${party.name}, your balance with ${company.name} is ${balance} as of ${today}.`,
-          note || 'Please arrange the payment at your earliest convenience.',
-        ].join('\n'),
+        body: customBody || paymentReminderText({ partyName: party.name, companyName: company.name, balance, date: today, note }),
       },
       statement: {
         title: `Account statement - ${company.name}`,
-        body: [`Dear ${party.name}, your account statement as of ${today} is attached.`, `Balance: ${balance}`, note].filter(Boolean).join('\n'),
+        body: [
+          imageUrl
+            ? `Dear ${party.name}, your account statement as of ${today} is attached.`
+            : `Dear ${party.name}, your account statement as of ${today} is ready. Open Messages in your portal and tap "View statement (JPG)" to see or download it.`,
+          `Balance: ${balance}`,
+          note,
+        ]
+          .filter(Boolean)
+          .join('\n'),
       },
       notice: { title: company.name, body: note },
     }[kind]

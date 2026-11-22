@@ -42,7 +42,7 @@ const BANANI_TEST_DEPOSIT = { depositId: 'deposit_1791011194586_bex9ey', entryId
 const AGRABAD = { id: 'customer_1790506144463_efyhbh', requestId: 'order_request_1792427545130_cffrq6', allowedAuthorizer: 'u_admin' }
 
 // Sections whose records belong to a dealer by `customerId`.
-const OWNED_SECTIONS = ['orders', 'orderRequests', 'deposits', 'creditLedgerEntries', 'ledgerEntryRequests', 'complaints', 'replacements', 'batteryReports', 'couriers']
+const OWNED_SECTIONS = ['orders', 'orderRequests', 'deposits', 'creditLedgerEntries', 'ledgerEntryRequests', 'complaints', 'comments', 'replacements', 'batteryReports', 'couriers']
 
 function loadEnvFile(file) {
   try {

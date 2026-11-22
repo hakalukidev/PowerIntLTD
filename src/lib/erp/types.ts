@@ -1118,6 +1118,8 @@ export type ComplaintRecord = {
   status: DepositStatus
   submittedById: string
   submittedByName: string
+  /** `portal` when the dealer filed it themselves from the dealer portal. */
+  source?: 'portal'
   reviewedById?: string
   reviewedByName?: string
   reviewedAt?: string
@@ -1134,6 +1136,32 @@ export type ComplaintInput = {
   endCustomerName: string
   endCustomerPhone: string
   endCustomerAddress: string
+}
+
+/** A comment written for a dealer; an admin authorizes it before it counts as official. */
+export type CommentRecord = {
+  id: string
+  /** Running number, e.g. CM-0001, shown on the printout. */
+  commentNo: string
+  customerId: string
+  customerName: string
+  subject: string
+  comment: string
+  status: DepositStatus
+  submittedById: string
+  submittedByName: string
+  reviewedById?: string
+  reviewedByName?: string
+  reviewedAt?: string
+  reviewNote?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type CommentInput = {
+  customerId: string
+  subject: string
+  comment: string
 }
 
 /** A replacement request raised by an SR for a dealer's faulty product; an admin approves it before the swap. */
@@ -1418,6 +1446,9 @@ export type LeadBusinessType = 'retailer' | 'wholesaler' | 'distributor' | 'othe
 
 export type LeadPotential = 'high' | 'medium' | 'low'
 
+/** A submitted lead waits as `pending` until an approver accepts it; only approved leads are active. */
+export type LeadApprovalStatus = 'pending' | 'approved' | 'rejected'
+
 /** A shop or area an officer visited: a possible future customer (the sales pipeline). */
 export type LeadRecord = {
   id: string
@@ -1425,8 +1456,13 @@ export type LeadRecord = {
   ownerName: string
   businessType: LeadBusinessType
   address: string
+  /** Primary phone number. */
   phone: string
+  /** Primary WhatsApp number. */
   whatsapp: string
+  /** Additional contact numbers beyond the primary ones. */
+  extraPhones?: string[]
+  extraWhatsapps?: string[]
   bannerPhotoUrl: string
   bannerPhotoPublicId: string
   visitingCardUrl: string
@@ -1436,6 +1472,14 @@ export type LeadRecord = {
   potential: LeadPotential
   notes: string
   zoneId?: string
+  /** Area (sub-zone) inside the zone. */
+  area?: string
+  /** Missing on leads saved before approvals existed: those count as approved. */
+  status?: LeadApprovalStatus
+  reviewedById?: string
+  reviewedByName?: string
+  reviewedAt?: string
+  rejectionReason?: string
   createdById: string
   createdByName: string
   createdAt: string
@@ -1482,6 +1526,7 @@ export type ERPData = {
   orderCancellationRequests: Record<string, OrderCancellationRequestRecord>
   deposits: Record<string, DepositRecord>
   complaints: Record<string, ComplaintRecord>
+  comments: Record<string, CommentRecord>
   replacements: Record<string, ReplacementRecord>
   replacementReturns: Record<string, ReplacementReturnRecord>
   supplierReturns: Record<string, SupplierReturnRecord>
@@ -1756,6 +1801,8 @@ export type LeadInput = {
   address: string
   phone: string
   whatsapp?: string
+  extraPhones?: string[]
+  extraWhatsapps?: string[]
   bannerPhotoUrl?: string
   bannerPhotoPublicId?: string
   visitingCardUrl?: string
@@ -1764,6 +1811,7 @@ export type LeadInput = {
   potential: LeadPotential
   notes?: string
   zoneId?: string
+  area?: string
 }
 
 export type TaskInput = {
@@ -2108,6 +2156,8 @@ export type PortalNoticeInput = {
   partyId: string
   kind: Exclude<PortalMessageKind, 'transaction'>
   message?: string
+  /** Payment reminder only: the full message as the office edited it, sent instead of the default text. */
+  customBody?: string
   imageUrl?: string
 }
 

@@ -1579,7 +1579,7 @@ export default function CustomersPage() {
                       <TableCell className="md:min-w-36">
                         <CellWithDetails
                           value={formatDealerBalance(customer.due, currency, formatTableAmount)}
-                          details={customer.due < 0 ? 'Paid in advance' : plural(row.unpaidBillCount, 'unpaid bill')}
+                          details={customer.due < 0 ? 'Advance debit' : plural(row.unpaidBillCount, 'bill on credit', 'bills on credit')}
                           last={row.lastTransactionAt}
                         />
                       </TableCell>

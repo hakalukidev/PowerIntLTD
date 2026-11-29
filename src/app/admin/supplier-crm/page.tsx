@@ -141,10 +141,10 @@ export default function SupplierCrmPage() {
           metrics={[
             ['Product value taken', formatCurrency(metrics.purchaseTotal, currency), 'Total of all purchases'],
             ['Pieces taken', pcs(metrics.purchaseQuantity), 'Products received from suppliers'],
-            ['Pieces paid off', pcs(metrics.paidQuantity), 'Covered by approved payments'],
-            ['Total paid', formatCurrency(metrics.paid, currency), 'Approved supplier payments'],
+            ['Pieces settled', pcs(metrics.paidQuantity), 'Covered by approved payments'],
+            ['Total debit', formatCurrency(metrics.paid, currency), 'Approved supplier payments'],
             ['Current credit', formatCurrency(metrics.payable, currency), 'Opening credit + purchases - approved payments'],
-            ['Pieces still unpaid', pcs(metrics.unpaidQuantity), 'Pieces taken - pieces paid off'],
+            ['Pieces on credit', pcs(metrics.unpaidQuantity), 'Pieces taken - pieces settled'],
             ['Suppliers', metrics.total.toLocaleString('en-BD'), 'Supplier profiles'],
             ['Complete profiles', `${metrics.complete} / ${metrics.total}`, 'Bank details and all documents'],
           ]}
@@ -160,7 +160,7 @@ export default function SupplierCrmPage() {
           <CardHeader className="gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <CardTitle>Supplier data table</CardTitle>
-              <CardDescription>Search by name, phone, company, NID, trade license, or location. Click a row for the purchase, paid, and credit account.</CardDescription>
+              <CardDescription>Search by name, phone, company, NID, trade license, or location. Click a row for the purchase, debit, and credit account.</CardDescription>
             </div>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(220px,1fr)_auto]">
               <div className={cn('relative col-span-2 xl:col-span-1', !canCreate && 'xl:col-span-2')}>
@@ -310,15 +310,15 @@ export default function SupplierCrmPage() {
                         </TableCell>
                         <TableCell className="md:min-w-32">
                           <p className="font-medium">{formatTableAmount(paid, currency)}</p>
-                          <p className="text-xs text-muted-foreground">{pcs(paidQuantity)} paid off</p>
+                          <p className="text-xs text-muted-foreground">{pcs(paidQuantity)} settled</p>
                         </TableCell>
                         <TableCell className="md:min-w-32">
                           <p className={cn('font-medium', payable > 0 && 'text-rose-600 dark:text-rose-400')}>
                             {formatTableAmount(Math.abs(payable), currency)}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {payable < 0 ? 'Paid in advance' : payable === 0 ? 'Settled' : 'Credit'}
-                            {unpaidQuantity > 0 ? ` · ${pcs(unpaidQuantity)} unpaid` : ''}
+                            {payable < 0 ? 'Advance debit' : payable === 0 ? 'Settled' : 'Credit'}
+                            {unpaidQuantity > 0 ? ` · ${pcs(unpaidQuantity)} on credit` : ''}
                             {pendingPayment > 0 ? ` · ${formatTableAmount(pendingPayment, currency)} pending` : ''}
                           </p>
                         </TableCell>

@@ -887,8 +887,8 @@ export default function FinancePage() {
           <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
             <Card className="border-border/70 shadow-sm">
               <CardHeader>
-                <CardTitle>Paid by supplier</CardTitle>
-                <CardDescription>Total paid: {formatCurrency(supplierPaymentTotal, currency)}</CardDescription>
+                <CardTitle>Debit by supplier</CardTitle>
+                <CardDescription>Total debit: {formatCurrency(supplierPaymentTotal, currency)}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {pendingSupplierPayments.count ? (
@@ -982,7 +982,7 @@ export default function FinancePage() {
                                     : 'border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-900 dark:text-amber-300'
                                 )}
                               >
-                                {payment.status === 'approved' ? 'Paid' : 'Awaiting approval'}
+                                {payment.status === 'approved' ? 'Debited' : 'Awaiting approval'}
                               </span>
                             </TableCell>
                             <TableCell className="text-right">{formatTableAmount(payment.amount, currency)}</TableCell>
@@ -1000,7 +1000,7 @@ export default function FinancePage() {
                     {approvedSupplierPayments.length > 0 ? (
                       <TableFooter>
                         <TableRow className="font-semibold">
-                          <TableCell colSpan={5}>Total paid</TableCell>
+                          <TableCell colSpan={5}>Total debit</TableCell>
                           <TableCell className="text-right">{formatTableAmount(supplierPaymentTotal, currency)}</TableCell>
                         </TableRow>
                       </TableFooter>

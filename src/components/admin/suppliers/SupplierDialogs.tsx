@@ -1071,19 +1071,19 @@ export function SupplierDetailsDialog({
           <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {field(['Product value taken', formatCurrency(payable.purchaseTotal, currency)])}
             {field(['Pieces taken', `${payable.purchaseQuantity.toLocaleString('en-BD')} pcs`])}
-            {field(['Pieces paid off', `${payable.paidQuantity.toLocaleString('en-BD')} pcs`])}
-            {field(['Pieces still unpaid', `${payable.unpaidQuantity.toLocaleString('en-BD')} pcs`])}
+            {field(['Pieces settled', `${payable.paidQuantity.toLocaleString('en-BD')} pcs`])}
+            {field(['Pieces on credit', `${payable.unpaidQuantity.toLocaleString('en-BD')} pcs`])}
             {field(['Opening credit', formatCurrency(payable.openingDue, currency)])}
             {field(['Debit amount', formatCurrency(payable.paid, currency)])}
             <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{payable.payable < 0 ? 'Paid in advance' : 'Outstanding credit'}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{payable.payable < 0 ? 'Advance debit' : 'Outstanding credit'}</p>
               <p className={cn('mt-0.5 font-semibold', payable.payable > 0 && 'text-rose-600 dark:text-rose-400')}>
                 {formatCurrency(Math.abs(payable.payable), currency)}
               </p>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Outstanding credit = opening credit + product value taken − debit amount. Pieces paid off: payments clear the opening credit first, then purchases
+            Outstanding credit = opening credit + product value taken − debit amount. Pieces settled: payments clear the opening credit first, then purchases
             oldest first.
             {payable.pendingPayment > 0 ? ` ${formatCurrency(payable.pendingPayment, currency)} in payments is awaiting approval and not counted as debit yet.` : ''}
           </p>

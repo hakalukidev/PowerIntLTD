@@ -213,13 +213,12 @@ export default function SuppliersPage() {
     return {
       suppliers: suppliers.length,
       importPartners: suppliers.filter((supplier) => supplier.supplierType !== 'local').length,
-      landedCost: suppliers.reduce((sum, supplier) => sum + getLandedCost(supplier), 0),
-      importCharges: suppliers.reduce(
-        (sum, supplier) => sum + supplier.shippingCost + supplier.customsDuty + supplier.otherCost,
-        0
-      ),
+      // Landed cost / import charges were dropped with their columns (client feedback); the cards
+      // follow the table: replacements still due from suppliers, and documents on file.
+      replaceDue: suppliers.reduce((sum, supplier) => sum + (returnSummary[supplier.id]?.pending ?? 0), 0),
+      documents: suppliers.reduce((sum, supplier) => sum + (documentCounts[supplier.id] ?? 0), 0),
     }
-  }, [suppliers])
+  }, [suppliers, returnSummary, documentCounts])
 
 
 
@@ -271,8 +270,8 @@ export default function SuppliersPage() {
           metrics={[
             ['Suppliers', metrics.suppliers.toLocaleString('en-BD'), 'Local, foreign, and importers'],
             ['Import partners', metrics.importPartners.toLocaleString('en-BD'), 'Foreign suppliers and importers'],
-            ['Landed cost', formatCurrency(metrics.landedCost, currency), 'Product + shipping + duty + other'],
-            ['Import charges', formatCurrency(metrics.importCharges, currency), 'Shipping, customs, and handling'],
+            ['Replacements due', `${metrics.replaceDue.toLocaleString('en-BD')} pcs`, 'Faulty pieces suppliers still have to replace'],
+            ['Documents', metrics.documents.toLocaleString('en-BD'), 'Supplier files on record'],
           ]}
         />
 

@@ -719,9 +719,9 @@ export function SalesScreen() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All payments</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="partial">Partial</SelectItem>
-                  <SelectItem value="unpaid">Unpaid</SelectItem>
+                  <SelectItem value="paid">Settled</SelectItem>
+                  <SelectItem value="partial">Partial credit</SelectItem>
+                  <SelectItem value="unpaid">Full credit</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={salesPersonFilter} onValueChange={setSalesPersonFilter}>

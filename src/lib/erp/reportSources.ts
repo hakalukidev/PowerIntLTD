@@ -53,7 +53,7 @@ export const REPORT_SOURCES: ReportSource[] = [
           deliveryDate: order.deliveryDate,
           deliveredAt: order.deliveredAt ?? '',
           paymentDueDate: order.paymentDueDate,
-          ref: order.due > 0 ? (order.dueReference === 'courier' ? 'With courier' : 'With owner') : 'Paid',
+          ref: order.due > 0 ? (order.dueReference === 'courier' ? 'With courier' : 'With owner') : 'Settled',
           products: order.items.map((item) => `${item.productName} x ${item.quantity}`).join(', '),
           totalQuantity: order.items.reduce((sum, item) => sum + item.quantity, 0),
         }
